@@ -1,0 +1,107 @@
+<script setup lang="ts">
+
+// Importamos los componentes que forman la estructura principal.
+import AppSidebar from './AppSidebar.vue';
+import AppHeader from './AppHeader.vue';
+</script>
+
+<template>
+  <!-- Contenedor general de toda la aplicación -->
+  <div class="app-layout">
+
+    <!-- Navegación lateral -->
+    <AppSidebar />
+
+    <!-- Zona principal de contenido -->
+    <div class="main-content">
+
+      <!-- Cabecera superior -->
+      <AppHeader />
+
+      <!-- Aquí se muestran las diferentes páginas -->
+      <main class="page-content">
+        <RouterView />
+      </main>
+
+    </div>
+  </div>
+</template>
+
+
+<style>
+/* Evitamos diferencias de dimensiones entre elementos */
+* {
+  box-sizing: border-box;
+}
+
+
+/* Colores generales del tema claro */
+:root {
+  color-scheme: light;
+
+  --color-background: #f8fafc;
+  --color-surface: #ffffff;
+  --color-text: #17243a;
+  --color-text-secondary: #64748b;
+  --color-border: #e2e8f0;
+  --color-hover: #f1f5f9;
+
+  /* Colores específicos del menú lateral */
+  --sidebar-background: #ffffff;
+  --sidebar-text: #334155;
+  --sidebar-muted: #64748b;
+  --sidebar-hover: #f1f5f9;
+  --sidebar-active: #dcfce7;
+  --sidebar-active-text: #15803d;
+}
+
+/* Colores generales del tema oscuro */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-background: #0f172a;
+  --color-surface: #1e293b;
+  --color-text: #f1f5f9;
+  --color-text-secondary: #94a3b8;
+  --color-border: #334155;
+  --color-hover: #334155;
+
+  /* Colores específicos del menú lateral */
+  --sidebar-background: #17243a;
+  --sidebar-text: #cbd5e1;
+  --sidebar-muted: #94a3b8;
+  --sidebar-hover: #25364d;
+  --sidebar-active: #254337;
+  --sidebar-active-text: #4ade80;
+}
+
+
+/* Estilos generales de la aplicación */
+body {
+  margin: 0;
+  font-family: Inter, Arial, sans-serif;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Distribución horizontal del menú y el contenido */
+.app-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* Zona situada a la derecha del menú */
+.main-content {
+  flex: 1;
+  min-width: 0;
+  background-color: var(--color-background);
+  transition: background-color 0.2s ease;
+}
+
+/* Espacio destinado a las páginas */
+.page-content {
+  padding: 0;
+  min-height: calc(100vh - 90px);
+}
+</style>

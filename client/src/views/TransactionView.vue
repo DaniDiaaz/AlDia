@@ -1,0 +1,824 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+
+// Importamos el servicio y los tipos de categorías.
+import { getCategories, type Category } from '@/services/categoryService'
+
+// Importamos las operaciones y el tipo de transacción de nuestra API.
+import {
+  getTransactions,
+  createTransaction,
+  updateTransaction,
+  deleteTransaction as deleteTransactionApi,
+  type Transaction,
+  type TransactionData,
+  type TransactionType
+} from '@/services/transactionService'
+
+// Importamos el diálogo reutilizable de confirmación.
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+
+// Obtenemos la fecha actual en formato YYYY-MM-DD.
+const now = new Date()
+const today = [
+  now.getFullYear(),
+  String(now.getMonth() + 1).padStart(2, '0'),
+  String(now.getDate()).padStart(2, '0'),
+].join('-')
+
+// Guardamos las categorías que recibimos desde Postgre.
+const categories = ref<Category[]>([])
+
+// Controlamos la carga y los posibles errores de la API.
+const loadingCategories = ref(false)
+const categoryError = ref('')
+
+// Controlamos la visibilidad de la ventana de confirmación.
+const showDeleteDialog = ref(false)
+
+// Guardamos el identificador de la transacción que queremos eliminar.
+const transactionToDelete = ref<number | null>(null)
+
+// Guardamos los errores de eliminación para mostrarlos en pantalla.
+const deleteError = ref('')
+
+// Estado del formulario. v-model permitirá actualizar estos valores desde los campos.
+const form = ref({
+  description: '',
+  amount: 0,
+  type: 'expense' as TransactionType,
+  categoryId: null as number | null,
+  date: today,
+})
+
+// Guardamos el ID de la transacción que estamos editando. Si es null, significa que estamos
+// creando una nueva.
+const editingTransactionId = ref<number | null>(null)
+
+// Mostramos únicamente las categorías correspondientes al tipo seleccionado.
+const availableCategories = computed(() => {
+  return categories.value.filter(
+    (category) => category.type === form.value.type,
+  )
+})
+
+// Identificamos las categorías que realmente se pueden seleccionar. Una categoría principal
+// con subcategorías funciona como grupo.
+const selectableCategories = computed(() => {
+  return availableCategories.value.filter((category) => {
+    // Las subcategorías siempre se pueden seleccionar.
+    if (category.parent_id !== null) {
+      return true
+    }
+
+    // Comprobamos si existen categorías hijas.
+    const hasChildren = availableCategories.value.some(
+      (child) => Number(child.parent_id) === category.id,
+    )
+
+    return !hasChildren
+  })
+})
+
+// Lista de transacciones registradas durante esta sesión.
+const transactions = ref<Transaction[]>([])
+
+// Formateador para mostrar cantidades en euros.
+const currencyFormatter = new Intl.NumberFormat('es-ES', {
+  style: 'currency',
+  currency: 'EUR',
+})
+
+// Calculamos el número total de movimientos.
+const totalTransactions = computed(() => transactions.value.length)
+
+// Calculamos el balance de los movimientos registrados.
+const balance = computed(() => {
+  return transactions.value.reduce((total, transaction) => {
+    // Los ingresos suman y los gastos restan.
+    return transaction.type === 'income'
+      ? total + transaction.amount
+      : total - transaction.amount
+  }, 0)
+})
+
+// Convertimos una cantidad a formato monetario español.
+function formatCurrency(amount: number): string {
+  return currencyFormatter.format(amount)
+}
+
+// Convertimos la fecha almacenada a un formato legible.
+function formatDate(date: string): string {
+  // Si no hay fecha, mostramos un guion.
+  if (!date) return '-'
+
+  // Extraemos únicamente la parte de la fecha.
+  const dateOnly = date.substring(0, 10)
+
+  // Construimos una fecha evitando problemas de zona horaria.
+  const [year, month, day] = dateOnly.split('-').map(Number)
+
+  // Comprobamos que los valores sean válidos.
+  if (!year || !month || !day) return '-'
+
+  // Mostramos la fecha en formato español.
+  return new Intl.DateTimeFormat('es-ES').format(
+    new Date(year, month - 1, day),
+  )
+}
+
+// Consultamos las categorías al cargar la vista.
+async function loadCategories(): Promise<void> {
+  loadingCategories.value = true
+  categoryError.value = ''
+
+  try {
+    // Obtenemos las categorías reales de Postgre.
+    categories.value = await getCategories()
+
+    // Seleccionamos la primera categoría disponible por defecto.
+    form.value.categoryId =
+      selectableCategories.value[0]?.id ?? null
+  } catch (error) {
+    // Guardamos un mensaje si falla la comunicación con el backend.
+    console.error('Error al cargar las categorías', error)
+    categoryError.value = 'No se pudieron cargar las categorías.'
+  } finally {
+    loadingCategories.value = false
+  }
+}
+
+// Consultamos las transacciones almacenadas en Postgre.
+async function loadTransactions(): Promise<void> {
+  try {
+    // Recuperamos los movimientos desde nuestra API.
+    transactions.value = await getTransactions()
+  } catch (error) {
+    // Mostramos el error en la consola para facilitar su diagnóstico.
+    console.error('Error al cargar las transacciones:', error)
+  }
+}
+
+// Cambiamos la categoría seleccionada cuando cambia el tipo de movimiento.
+watch(
+  () => form.value.type,
+  () => {
+    form.value.categoryId =
+      selectableCategories.value[0]?.id ?? null
+  },
+)
+
+// Cargamos las categorías al entrar en la vista.
+onMounted(() => {
+  loadCategories()
+  loadTransactions()
+})
+
+// Cargamos una transacción el formulario para poder editarla.
+function startEditTransaction(transaction: Transaction) {
+  // Guardamos el ID de la transacción que estamos modificando.
+  editingTransactionId.value = transaction.id
+
+  // Cargamos los datos actuales de la transacción.
+  form.value.description = transaction.description
+  form.value.amount = transaction.amount
+  form.value.type = transaction.type
+  form.value.categoryId = transaction.category_id
+
+  // Recuperamos la fecha para evitar problemas de zona horaria.
+  form.value.date = transaction.transaction_date.substring(0, 10)
+
+  // Subimos la página para mostrar el formulario.
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth'
+  })
+}
+
+// Cancelamos la edición y devolvemos el formulario a su estado inicial.
+function cancelEditTransaction() {
+  // Salimos del modo edición.
+  editingTransactionId.value = null
+
+  // Limpiamos los campos del formulario.
+  form.value.description = ''
+  form.value.amount = 0
+  form.value.type = 'expense'
+  form.value.categoryId = selectableCategories.value[0]?.id ?? null
+  form.value.date = today
+}
+
+// Guardamos una transacción nueva o actualizamos una existente.
+async function addTransaction(): Promise<void> {
+  console.log('Se ha ejecutado addTransaction')
+  // Validamos los campos obligatorios.
+  if (
+    !form.value.description.trim() ||
+    form.value.amount <= 0 ||
+    form.value.categoryId === null
+  ) {
+    return
+  }
+
+  // Preparamos los datos que espera nuestra API.
+  const transactionData: TransactionData = {
+    description: form.value.description.trim(),
+    amount: form.value.amount,
+    type: form.value.type,
+    category_id: form.value.categoryId,
+    transaction_date: form.value.date,
+  }
+
+  try {
+    // Comprobamos si estamos editando o creando una transacción.
+    if (editingTransactionId.value !== null) {
+      // Actualizamos la transacción existente en Postgre.
+      await updateTransaction(
+        editingTransactionId.value,
+        transactionData,
+      )
+    } else {
+      // Creamos la transacción en Postgre.
+      await createTransaction(transactionData)
+    }
+
+    // Actualizamos el listado con los datos guardados.
+    await loadTransactions()
+
+    // Salimos del modo edición.
+    editingTransactionId.value = null
+
+    // Limpiamos el formulario después de guardar.
+    form.value.description = ''
+    form.value.amount = 0
+    form.value.type = 'expense'
+    form.value.categoryId = selectableCategories.value[0]?.id ?? null
+    form.value.date = today
+  } catch (error) {
+    // Mostramos el error si no se pudo guardar.
+    console.error('Error al crear la transacción:', error)
+    alert(error instanceof Error ? error.message : 'No se pudo guardar la transacción.')
+  }
+}
+
+// Abrimos la ventana de confirmación para eliminar una transacción.
+function deleteTransaction(id: number) {
+  transactionToDelete.value = id
+  deleteError.value = ''
+  showDeleteDialog.value = true
+}
+
+// Eliminamos la transacción después de confirmar la acción.
+async function confirmDeleteTransaction() {
+  // Comprobamos que exista una transacción seleccionada.
+  if (transactionToDelete.value === null) return
+
+  try {
+    // Eliminamos la transacción mediante nuestra API.
+    await deleteTransactionApi(transactionToDelete.value)
+
+    // Actualizamos el listado después de eliminar.
+    await loadTransactions()
+  } catch (error) {
+    // Guardamos el error para mostrarlo en la página.
+    console.error('Error al eliminar la transacción:', error)
+
+    deleteError.value = error instanceof Error
+      ? error.message
+      : 'No se pudo eliminar la transacción.'
+  } finally {
+    // Limpiamos la transacción seleccionada.
+    transactionToDelete.value = null
+  }
+}
+</script>
+
+<template>
+  <div class="transactions-page">
+
+    <!-- Cabecera de la sección -->
+    <section class="page-intro">
+      <div>
+        <h2>Transacciones</h2>
+        <p>Controla tus ingresos y gastos personales.</p>
+      </div>
+
+      <div class="transaction-counter">
+        {{ totalTransactions }} movimientos
+      </div>
+    </section>
+
+    <!-- Resumen provisional del balance -->
+    <section class="balance-panel">
+      <div>
+        <span>Balance de los movimientos registrados</span>
+        <h3>{{ formatCurrency(balance) }}</h3>
+      </div>
+      <span class="balance-icon">💰</span>
+    </section>
+
+    <!-- Formulario para registrar movimientos -->
+    <section class="transaction-form-panel">
+      <h3>Añadir movimiento</h3>
+
+      <form @submit.prevent="addTransaction">
+
+        <!-- Selección entre ingreso y gasto -->
+        <div class="form-group">
+          <label for="transaction-type">Tipo de movimiento</label>
+
+          <select id="transaction-type" v-model="form.type" required>
+            <option value="expense">Gasto</option>
+            <option value="income">Ingreso</option>
+          </select>
+        </div>
+
+        <!-- Descripción del movimiento -->
+        <div class="form-group">
+          <label for="description">Descripción</label>
+
+          <input id="description" v-model="form.description" type="text" placeholder="Ej. Compra supermercado"
+            maxlength="100" required />
+        </div>
+
+        <!-- Cantidad económica -->
+        <div class="form-group">
+          <label for="amount">Cantidad (€)</label>
+
+          <input id="amount" v-model.number="form.amount" type="number" min="0.01" step="0.01" placeholder="0,00"
+            required />
+        </div>
+
+
+
+        <!-- Categoría del movimiento -->
+        <div class="form-group">
+          <label for="category">Categoría</label>
+
+          <select id="category" v-model="form.categoryId"
+            :disabled="loadingCategories || selectableCategories.length === 0" required>
+            <!-- Mensaje mientras cargamos las categorías. -->
+            <option v-if="loadingCategories" :value="null">
+              Cargando categorías...
+            </option>
+
+            <!-- Mensaje cuando no existen categorías seleccionables. -->
+            <option v-else-if="selectableCategories.length === 0" :value="null">
+              No hay categorías disponibles
+            </option>
+
+            <!-- Recorremos las categorías principales. -->
+            <template v-for="category in availableCategories.filter((item) => item.parent_id === null)"
+              :key="category.id">
+              <!-- Si tiene subcategorías, mostramos un grupo. -->
+              <optgroup v-if="availableCategories.some(
+                (child) => Number(child.parent_id) === category.id
+              )" :label="category.name">
+                <!-- Cada subcategoría será una opción seleccionable. -->
+                <option v-for="child in availableCategories.filter(
+                  (item) => Number(item.parent_id) === category.id
+                )" :key="child.id" :value="child.id">
+                  {{ child.name }}
+                </option>
+              </optgroup>
+
+              <!-- Si no tiene subcategorías, será seleccionable directamente. -->
+              <option v-else :value="category.id">
+                {{ category.name }}
+              </option>
+            </template>
+          </select>
+
+          <!-- Mensaje de error si falla la conexión con el backend. -->
+          <small v-if="categoryError" class="category-error">
+            {{ categoryError }}
+          </small>
+        </div>
+
+
+
+        <!-- Fecha del movimiento -->
+        <div class="form-group">
+          <label for="date">Fecha</label>
+
+          <input id="date" v-model="form.date" type="date" required />
+        </div>
+
+        <!-- El texto cambia dependiendo de si creamos o editamos. -->
+        <button class="submit-button" type="submit">
+          {{ editingTransactionId !== null ? 'Guardar cambios' : '+ Añadir movimiento' }}
+        </button>
+
+        <!-- Mostramos cancelar únicamente cuando estamos editando. -->
+        <button v-if="editingTransactionId !== null" class="edit-button" type="button" @click="cancelEditTransaction">
+          Cancelar
+        </button>
+
+      </form>
+    </section>
+
+    <!-- Historial de movimientos -->
+    <section class="transactions-panel">
+      <h3>Historial de movimientos</h3>
+
+      <!-- Mensaje cuando todavía no existen movimientos -->
+      <div v-if="transactions.length === 0" class="empty-state">
+        <span>📋</span>
+        <p>Todavía no tienes movimientos registrados.</p>
+        <small>Añade tu primer ingreso o gasto utilizando el formulario.</small>
+      </div>
+
+      <!-- Tabla que aparece cuando existen movimientos -->
+      <div v-else class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Descripción</th>
+              <th>Categoría</th>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Cantidad</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <tr v-for="transaction in transactions" :key="transaction.id">
+              <td>{{ transaction.description }}</td>
+              <td>{{ transaction.category_name }}</td>
+              <td>{{ formatDate(transaction.transaction_date) }}</td>
+
+              <td>
+                <span class="type-badge" :class="transaction.type">
+                  {{ transaction.type === 'income' ? 'Ingreso' : 'Gasto' }}
+                </span>
+              </td>
+
+              <td class="amount-cell" :class="transaction.type">
+                {{ transaction.type === 'income' ? '+' : '-' }}
+                {{ formatCurrency(transaction.amount) }}
+              </td>
+
+              <td>
+                <!-- Botón para cargar la transacción en el formulario. -->
+                <button class="edit-button" type="button" title="Editar movimiento"
+                  @click="startEditTransaction(transaction)">
+                  Editar
+                </button>
+
+                <!-- Botón para eliminar la transacción. -->
+                <button class="delete-button" type="button" title="Eliminar movimiento"
+                  @click="deleteTransaction(transaction.id)">
+                  Eliminar
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+  <!-- Ventana personalizada para confirmar la eliminación. -->
+  <ConfirmDialog v-model="showDeleteDialog" title="Eliminar movimiento"
+    message="¿Estás seguro de que quieres eliminar esta transacción? Esta acción no se puede deshacer."
+    confirm-text="Eliminar" cancel-text="Cancelar" @confirm="confirmDeleteTransaction" />
+
+  <!-- Mensaje de error si no se puede eliminar. -->
+  <div v-if="deleteError" class="delete-error">
+    {{ deleteError }}
+  </div>
+</template>
+
+<style scoped>
+/* Distribución general de la página */
+.transactions-page {
+  padding: 32px;
+}
+
+/* Cabecera de la sección */
+.page-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  gap: 16px;
+}
+
+.page-intro h2 {
+  margin: 0 0 8px;
+  color: var(--color-text);
+  font-size: 22px;
+}
+
+.page-intro p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+/* Indicador del número de movimientos */
+.transaction-counter {
+  padding: 9px 14px;
+  border-radius: 8px;
+  background-color: var(--color-hover);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+/* Panel del balance */
+.balance-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 24px;
+  margin-bottom: 24px;
+  border-radius: 12px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.balance-panel span {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.balance-panel h3 {
+  margin: 10px 0 0;
+  color: var(--color-text);
+  font-size: 27px;
+}
+
+.balance-icon {
+  font-size: 30px;
+}
+
+/* Panel del formulario */
+.transaction-form-panel,
+.transactions-panel {
+  padding: 24px;
+  margin-bottom: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background-color: var(--color-surface);
+}
+
+.transaction-form-panel h3,
+.transactions-panel h3 {
+  margin: 0 0 22px;
+  color: var(--color-text);
+  font-size: 17px;
+}
+
+/* Distribución de los campos del formulario */
+.transaction-form-panel form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+/* Agrupación de etiqueta y campo */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group label {
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Estilos compartidos de inputs y selectores */
+.form-group input,
+.form-group select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* Indicador visual al seleccionar un campo */
+.form-group input:focus,
+.form-group select:focus {
+  outline: 2px solid #16a36a;
+  outline-offset: 1px;
+}
+
+/* Botón para guardar */
+.submit-button {
+  align-self: end;
+  min-height: 42px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  background-color: #16a36a;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Efecto al pasar el ratón por el botón */
+.submit-button:hover {
+  background-color: #128456;
+}
+
+/* Estado vacío del historial */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 35px 15px;
+  text-align: center;
+}
+
+.empty-state span {
+  font-size: 32px;
+}
+
+.empty-state p {
+  margin-bottom: 6px;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.empty-state small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+/* Permite desplazamiento horizontal en tablas estrechas */
+.table-container {
+  overflow-x: auto;
+}
+
+/* Tabla del historial */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+th,
+td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
+}
+
+th {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+td {
+  color: var(--color-text);
+}
+
+/* Etiquetas de ingreso y gasto */
+.type-badge {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.type-badge.income {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.type-badge.expense {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+/* Colores de las cantidades */
+.amount-cell {
+  font-weight: 600;
+}
+
+.amount-cell.income {
+  color: #16a36a;
+}
+
+.amount-cell.expense {
+  color: #dc5252;
+}
+
+
+/* Botón para editar una transacción. */
+.edit-button {
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background-color: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+
+/* Resaltamos el botón al pasar el ratón. */
+.edit-button:hover {
+  background-color: var(--color-hover);
+  color: var(--color-text);
+  border-color: var(--color-text-secondary);
+}
+
+/* Botón para eliminar una transacción. */
+.delete-button {
+  padding: 6px 12px;
+  border: 1px solid #dc2626;
+  border-radius: 7px;
+  background-color: var(--color-surface);
+  color: #dc2626;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+
+/* Resaltamos el botón al pasar el ratón. */
+.delete-button:hover {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+/* Separamos los botones de acciones de cada transacción. */
+td .edit-button,
+td .delete-button {
+  margin-right: 6px;
+}
+
+/* Separamos los botones del formulario. */
+.submit-button+.edit-button {
+  margin-left: 8px;
+}
+
+/* Botón para cancelar la edición */
+.cancel-button {
+  align-self: end;
+  min-height: 42px;
+  padding: 10px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Efecto al pasar el ratón por cancelar */
+.cancel-button:hover {
+  background-color: var(--color-background-secondary);
+}
+
+/* Adaptación para móviles */
+@media (max-width: 700px) {
+  .transactions-page {
+    padding: 20px;
+  }
+
+  .transaction-form-panel form {
+    grid-template-columns: 1fr;
+  }
+
+  .page-intro {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* Mensaje de error al cargar las categorías. */
+.category-error {
+  color: #dc5252;
+  font-size: 12px;
+}
+
+/* Mensaje de error al eliminar una transacción. */
+.delete-error {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  border-radius: 8px;
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  font-size: 14px;
+}
+</style>
