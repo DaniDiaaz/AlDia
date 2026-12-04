@@ -1,7 +1,7 @@
 <script setup lang="ts">
 
 // Importamos las herramientas reactivas de Vue.
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 // Importamos el componente reutilizable de indicadores financieros.
 import FinanceSummaryCard from '@/components/dashboard/FinanceSummaryCard.vue'
@@ -25,6 +25,9 @@ const currentMonth = computed(() => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 })
 
+// Guardamos el mes que el usuario quiere consultar. Inicialmente seleccionamos el mes actual.
+const selectedMonth = ref(currentMonth.value)
+
 // Cargamos las transacciones y los presupuestosal entrar en el Dashboard.
 onMounted(async () => {
   try {
@@ -35,13 +38,19 @@ onMounted(async () => {
     // Mostramos cualquier error durante la carga.
     console.error('Error al cargar las transacciones del Dashboard:', error)
   }
+})
 
-  // Consultamos los presupuestos del mes actual.
+// Actualizamos los presupuestos cuando cambia el mes seleccionado.
+watch(selectedMonth, async (newMonth) => {
   try {
-    budgets.value = await getBudgets(currentMonth.value)
+    // Consultamos los presupuestos del mes elegido.
+    budgets.value = await getBudgets(newMonth)
   } catch (error) {
     console.error('Error al cargar los presupuestos del Dashboard:', error)
   }
+}, {
+  // Ejecutamos la consulta también al entrar por primera vez.
+  immediate: true
 })
 
 // Calculamos el balance acumulado: ingresos menos gastos.
@@ -57,10 +66,10 @@ const currentBalance = computed(() => {
   return income - expenses
 })
 
-// Obtenemos las transacciones correspondientes al mes actual.
+// Obtenemos las transacciones correspondientes al mes seleccionado.
 const monthlyTransactions = computed(() => {
   return transactions.value.filter(
-    transaction => transaction.transaction_date.substring(0, 7) === currentMonth.value
+    transaction => transaction.transaction_date.substring(0, 7) === selectedMonth.value
   )
 })
 
@@ -80,6 +89,56 @@ const monthlyExpenses = computed(() =>
 
 // Calculamos el ahorro mensual.
 const monthlySavings = computed(() => monthlyIncome.value - monthlyExpenses.value)
+
+// Agrupamos los gastos del mes actual por categoría.
+const expensesByCategory = computed(() => {
+  // Guardamos el total acumulado de cada categoría.
+  const categoryTotals = new Map<number, {
+    categoryId: number
+    categoryName: string
+    categoryColor: string
+    total: number
+  }>()
+
+  // Recorremos únicamente las transacciones de tipo gasto.
+  monthlyTransactions.value
+    .filter(transaction => transaction.type === 'expense')
+    .forEach(transaction => {
+      const categoryId = transaction.category_id
+      const existingCategory = categoryTotals.get(categoryId)
+
+      if (existingCategory) {
+        // Si la categoría ya existe, sumamos el importe.
+        existingCategory.total += transaction.amount
+      } else {
+        // Si no existe, creamos una nueva entrada.
+        categoryTotals.set(categoryId, {
+          categoryId,
+          categoryName: transaction.category_name,
+          categoryColor: transaction.category_color || '#64748b',
+          total: transaction.amount,
+        })
+      }
+    })
+
+  // Ordenamos las categorías de mayor a menor gasto.
+  return Array.from(categoryTotals.values())
+    .sort((a, b) => b.total - a.total)
+})
+
+// Calculamos el porcentaje que representa cada categoría.
+function getCategoryPercentage(amount: number): number {
+  if (monthlyExpenses.value === 0) {
+    return 0
+  }
+
+  return (amount / monthlyExpenses.value) * 100
+}
+
+// Calculamos el ancho de la barra del gráfico.
+function getCategoryBarWidth(amount: number): string {
+  return `${getCategoryPercentage(amount)}%`
+}
 
 // Obtenemos los 5 movimientos más recientes.
 const latestTransactions = computed(() =>
@@ -166,10 +225,19 @@ const summaryCards = computed(() => [
 <template>
   <div class="dashboard">
 
-    <!-- Introducción al resumen financiero -->
+    <!-- Introducción y selector del periodo del Dashboard. -->
     <section class="dashboard-welcome">
-      <h2>Resumen financiero</h2>
-      <p>Consulta el estado general de tus finanzas personales.</p>
+      <div class="dashboard-welcome-info">
+        <h2>Resumen financiero</h2>
+        <p>Consulta el estado general de tus finanzas personales.</p>
+      </div>
+
+      <!-- Selector del mes que queremos consultar. -->
+      <div class="month-selector">
+        <label for="dashboard-month">Consultar mes</label>
+
+        <input id="dashboard-month" v-model="selectedMonth" type="month" />
+      </div>
     </section>
 
     <!-- Indicadores financieros principales -->
@@ -265,7 +333,51 @@ const summaryCards = computed(() => [
           </div>
         </div>
       </article>
+      <!-- Panel con el gráfico de gastos por categoría. -->
+      <article class="dashboard-panel expenses-chart-panel">
+        <h3>Gastos por categoría</h3>
+        <p class="chart-description">
+          Distribución de tus gastos durante este mes.
+        </p>
 
+        <!-- Mensaje cuando todavía no hay gastos. -->
+        <p v-if="expensesByCategory.length === 0" class="empty-movements">
+          Todavía no tienes gastos registrados este mes.
+        </p>
+
+        <!-- Mostramos una barra por cada categoría. -->
+        <div v-else class="expenses-chart">
+          <div v-for="category in expensesByCategory" :key="category.categoryId" class="expense-category">
+            <!-- Nombre, importe y porcentaje de la categoría. -->
+            <div class="expense-category-header">
+              <div class="expense-category-name">
+                <span class="movement-category-dot" :style="{ backgroundColor: category.categoryColor }"></span>
+
+                <strong>{{ category.categoryName }}</strong>
+              </div>
+
+              <div class="expense-category-values">
+                <strong>{{ formatCurrency(category.total) }}</strong>
+                <span>{{ getCategoryPercentage(category.total).toFixed(1) }} %</span>
+              </div>
+            </div>
+
+            <!-- Barra proporcional al gasto de la categoría. -->
+            <div class="expense-bar-track">
+              <div class="expense-bar-fill" :style="{
+                width: getCategoryBarWidth(category.total),
+                backgroundColor: category.categoryColor
+              }"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Total de gastos del mes. -->
+        <div v-if="expensesByCategory.length > 0" class="expenses-chart-total">
+          <span>Total de gastos</span>
+          <strong>{{ formatCurrency(monthlyExpenses) }}</strong>
+        </div>
+      </article>
     </section>
 
   </div>
@@ -277,9 +389,64 @@ const summaryCards = computed(() => [
   padding: 32px;
 }
 
-/* Introducción de la página */
+/* Distribución del encabezado y el selector del mes. */
 .dashboard-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
   margin-bottom: 25px;
+}
+
+/* Información del encabezado. */
+.dashboard-welcome-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Contenedor del selector. */
+.month-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 170px;
+}
+
+/* Etiqueta del selector. */
+.month-selector label {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Campo para seleccionar el mes. */
+.month-selector input {
+  padding: 10px 12px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+/* Resaltamos el campo cuando está seleccionado. */
+.month-selector input:focus {
+  border-color: var(--color-primary);
+}
+
+/* Adaptación del encabezado para móviles. */
+@media (max-width: 650px) {
+  .dashboard-welcome {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .month-selector {
+    width: 100%;
+  }
 }
 
 .dashboard-welcome h2 {
@@ -307,6 +474,11 @@ const summaryCards = computed(() => [
   grid-template-columns: 1.5fr 1fr;
   gap: 18px;
   margin-top: 24px;
+}
+
+/* El gráfico de gastos ocupa todo el ancho del Dashboard. */
+.expenses-chart-panel {
+  grid-column: 1 / -1;
 }
 
 /* Diseño de los paneles inferiores */
@@ -496,5 +668,101 @@ const summaryCards = computed(() => [
 .budget-exceeded {
   color: #dc2626;
   font-weight: 600;
+}
+
+/* Texto secundario que explica el periodo del gráfico. */
+.chart-description {
+  margin: -4px 0 20px;
+}
+
+/* Contenedor de las barras del gráfico. */
+.expenses-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 22px;
+}
+
+/* Cada categoría representada en el gráfico. */
+.expense-category {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* Nombre, importe y porcentaje de la categoría. */
+.expense-category-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+/* Nombre de la categoría y su indicador de color. */
+.expense-category-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.expense-category-name strong {
+  overflow: hidden;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Importe y porcentaje de cada categoría. */
+.expense-category-values {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.expense-category-values strong {
+  color: var(--color-text);
+}
+
+.expense-category-values span {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+/* Fondo de cada barra del gráfico. */
+.expense-bar-track {
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  background: var(--color-border);
+  border-radius: 20px;
+}
+
+/* Barra coloreada según la categoría. */
+.expense-bar-fill {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+/* Resumen total al pie del gráfico. */
+.expenses-chart-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.expenses-chart-total strong {
+  color: var(--color-text);
+  font-size: 15px;
 }
 </style>

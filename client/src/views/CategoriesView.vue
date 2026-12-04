@@ -10,8 +10,9 @@ import {
   deleteCategory,
 } from '@/services/categoryService'
 
-// Importamos el diálogo reutilizable de confirmación.
+// Importamos los componentes reutilizables de confirmación y notificaciones.
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import ToastMessage from '@/components/common/ToastMessage.vue'
 
 // Almacenamos todas las categorías recibidas desde la API.
 const categories = ref<Category[]>([])
@@ -34,8 +35,23 @@ const categoryToDelete = ref<Category | null>(null)
 const editingCategoryId = ref<number | null>(null)
 
 const saving = ref(false)
-const formError = ref('')
-const formSuccess = ref('')
+
+// Controlamos las notificaciones emergentes de éxito y error.
+const showToast = ref(false)
+const toastMessage = ref('')
+const toastType = ref<'success' | 'error'>('success')
+
+// Mostramos una notificación con el mismo componente que usamos en Presupuestos.
+function showNotification(message: string, type: 'success' | 'error') {
+  toastMessage.value = message
+  toastType.value = type
+  showToast.value = false
+
+  // Reiniciamos la visibilidad para que también se muestre si el mensaje se repite.
+  setTimeout(() => {
+    showToast.value = true
+  }, 50)
+}
 
 // Datos del formulario de creación.
 const form = ref({
@@ -103,8 +119,6 @@ async function loadCategories() {
 // Cargamos los datos de una categoría en el formulario para editarla.
 function startEdit(category: Category) {
   editingCategoryId.value = category.id
-  formError.value = ''
-  formSuccess.value = ''
 
   // Copiamos los datos de la categoría seleccionada al formulario.
   form.value = {
@@ -120,12 +134,9 @@ function startEdit(category: Category) {
 
 // Guardamos una categoría nueva o actualizamos la que estamos editando.
 async function submitCategory() {
-  formError.value = ''
-  formSuccess.value = ''
-
   // Evitamos enviar nombres vacíos.
   if (!form.value.name.trim()) {
-    formError.value = 'Introduce un nombre para la categoría.'
+    showNotification('Introduce un nombre para la categoría.', 'error')
     return
   }
 
@@ -144,11 +155,11 @@ async function submitCategory() {
     if (editingCategoryId.value !== null) {
       // Si hay un identificador, actualizamos la categoría existente.
       await updateCategory(editingCategoryId.value, categoryData)
-      formSuccess.value = 'Categoría actualizada correctamente.'
+      showNotification('Categoría actualizada correctamente.', 'success')
     } else {
       // Si no hay identificador, creamos una categoría nueva.
       await createCategory(categoryData)
-      formSuccess.value = 'Categoría creada correctamente.'
+      showNotification('Categoría creada correctamente.', 'success')
     }
 
     // Volvemos a consultar las categorías para actualizar la pantalla.
@@ -164,10 +175,10 @@ async function submitCategory() {
     editingCategoryId.value = null
   } catch (err) {
     console.error('Error al guardar la categoría:', err)
-    formError.value =
-      err instanceof Error
-        ? err.message
-        : 'No se pudo guardar la categoría.'
+    showNotification(
+      err instanceof Error ? err.message : 'No se pudo guardar la categoría.',
+      'error',
+    )
   } finally {
     saving.value = false
   }
@@ -191,16 +202,13 @@ async function confirmDeleteCategory() {
     // Actualizamos la lista para reflejar el cambio.
     await loadCategories()
 
-    formError.value = ''
-    formSuccess.value = 'Categoría eliminada correctamente.'
+    showNotification('Categoría eliminada correctamente.', 'success')
   } catch (error) {
     // Mostramos el mensaje devuelto por la API.
-    formError.value =
-      error instanceof Error
-        ? error.message
-        : 'No se pudo eliminar la categoría.'
-
-    formSuccess.value = ''
+    showNotification(
+      error instanceof Error ? error.message : 'No se pudo eliminar la categoría.',
+      'error',
+    )
   } finally {
     // Limpiamos la categoría seleccionada.
     categoryToDelete.value = null
@@ -263,22 +271,9 @@ onMounted(loadCategories)
           <input id="category-color" v-model="form.color" type="color" />
         </div>
 
-        <!-- Mensajes del formulario. -->
-        <p v-if="formError" class="form-message error-message">
-          {{ formError }}
-        </p>
-
-        <p v-if="formSuccess" class="form-message success-message">
-          {{ formSuccess }}
-        </p>
-
         <!-- Acciones del formulario. -->
         <div class="form-actions">
-          <button type="button" class="cancel-button" @click="showForm = false;
-          editingCategoryId = null;
-          formError = '';
-          formSuccess = ''
-            ">
+          <button type="button" class="cancel-button" @click="showForm = false; editingCategoryId = null">
             Cancelar
           </button>
 
@@ -411,7 +406,7 @@ onMounted(loadCategories)
                     Editar
                   </button>
                   <!-- Eliminamos la categoría seleccionada. -->
-                  <button class="delete-category-button" type="button" @click="removeCategory(category)">
+                  <button class="delete-category-button" type="button" @click="removeCategory(child)">
                     Eliminar
                   </button>
                 </div>
@@ -427,6 +422,9 @@ onMounted(loadCategories)
   <ConfirmDialog v-model="showDeleteDialog" title="Eliminar categoría"
     :message="`¿Estás seguro de que quieres eliminar la categoría '${categoryToDelete?.name ?? ''}'? Esta acción no se puede deshacer.`"
     confirm-text="Eliminar" cancel-text="Cancelar" @confirm="confirmDeleteCategory" />
+
+  <!-- Notificaciones emergentes para las operaciones de categorías. -->
+  <ToastMessage v-model="showToast" :message="toastMessage" :type="toastType" />
 </template>
 
 <style scoped>
@@ -672,17 +670,6 @@ onMounted(loadCategories)
 .form-group input[type="color"] {
   padding: 5px;
   cursor: pointer;
-}
-
-/* Mensajes de validación y resultado. */
-.form-message {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: 12px;
-}
-
-.success-message {
-  color: #16a36a;
 }
 
 /* Botones de acción del formulario. */

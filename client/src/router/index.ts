@@ -8,6 +8,7 @@ import DashboardView from '../views/DashboardView.vue'
 import TransactionView from '@/views/TransactionView.vue'
 import CategoriesView from '@/views/CategoriesView.vue'
 import BudgetView from '@/views/BudgetView.vue'
+import StatisticsView from '@/views/StatisticsView.vue'
 
 // Configuramos las rutas de navegación.
 const router = createRouter({
@@ -43,6 +44,12 @@ const router = createRouter({
           path: 'budgets',
           name: 'budgets',
           component: BudgetView
+        },
+        {
+          // Dirección para consultar las estadísticas financieras.
+          path: 'statistics',
+          name: 'statistics',
+          component: StatisticsView
         },
       ],
     },

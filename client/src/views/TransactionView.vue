@@ -15,8 +15,9 @@ import {
   type TransactionType
 } from '@/services/transactionService'
 
-// Importamos el diálogo reutilizable de confirmación.
+// Importamos los componentes reutilizables de confirmación y notificaciones.
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import ToastMessage from '@/components/common/ToastMessage.vue'
 
 // Obtenemos la fecha actual en formato YYYY-MM-DD.
 const now = new Date()
@@ -39,8 +40,22 @@ const showDeleteDialog = ref(false)
 // Guardamos el identificador de la transacción que queremos eliminar.
 const transactionToDelete = ref<number | null>(null)
 
-// Guardamos los errores de eliminación para mostrarlos en pantalla.
-const deleteError = ref('')
+// Controlamos las notificaciones que aparecen al realizar acciones.
+const showToast = ref(false)
+const toastMessage = ref('')
+const toastType = ref<'success' | 'error'>('success')
+
+// Mostramos una notificación de éxito o de error.
+function showNotification(message: string, type: 'success' | 'error' = 'success') {
+  showToast.value = false
+  toastMessage.value = message
+  toastType.value = type
+
+  // Damos un pequeño margen para reiniciar correctamente la animación.
+  setTimeout(() => {
+    showToast.value = true
+  }, 50)
+}
 
 // Estado del formulario. v-model permitirá actualizar estos valores desde los campos.
 const form = ref({
@@ -143,6 +158,7 @@ async function loadCategories(): Promise<void> {
     // Guardamos un mensaje si falla la comunicación con el backend.
     console.error('Error al cargar las categorías', error)
     categoryError.value = 'No se pudieron cargar las categorías.'
+    showNotification(categoryError.value, 'error')
   } finally {
     loadingCategories.value = false
   }
@@ -217,6 +233,7 @@ async function addTransaction(): Promise<void> {
     form.value.amount <= 0 ||
     form.value.categoryId === null
   ) {
+    showNotification('Completa todos los campos correctamente.', 'error')
     return
   }
 
@@ -237,9 +254,11 @@ async function addTransaction(): Promise<void> {
         editingTransactionId.value,
         transactionData,
       )
+      showNotification('Transacción actualizada correctamente.', 'success')
     } else {
       // Creamos la transacción en Postgre.
       await createTransaction(transactionData)
+      showNotification('Transacción creada correctamente.', 'success')
     }
 
     // Actualizamos el listado con los datos guardados.
@@ -257,14 +276,16 @@ async function addTransaction(): Promise<void> {
   } catch (error) {
     // Mostramos el error si no se pudo guardar.
     console.error('Error al crear la transacción:', error)
-    alert(error instanceof Error ? error.message : 'No se pudo guardar la transacción.')
+    showNotification(
+      error instanceof Error ? error.message : 'No se pudo guardar la transacción.',
+      'error',
+    )
   }
 }
 
 // Abrimos la ventana de confirmación para eliminar una transacción.
 function deleteTransaction(id: number) {
   transactionToDelete.value = id
-  deleteError.value = ''
   showDeleteDialog.value = true
 }
 
@@ -279,13 +300,14 @@ async function confirmDeleteTransaction() {
 
     // Actualizamos el listado después de eliminar.
     await loadTransactions()
+    showNotification('Transacción eliminada correctamente.', 'success')
   } catch (error) {
-    // Guardamos el error para mostrarlo en la página.
+    // Mostramos el error mediante la notificación común.
     console.error('Error al eliminar la transacción:', error)
-
-    deleteError.value = error instanceof Error
-      ? error.message
-      : 'No se pudo eliminar la transacción.'
+    showNotification(
+      error instanceof Error ? error.message : 'No se pudo eliminar la transacción.',
+      'error',
+    )
   } finally {
     // Limpiamos la transacción seleccionada.
     transactionToDelete.value = null
@@ -484,10 +506,8 @@ async function confirmDeleteTransaction() {
     message="¿Estás seguro de que quieres eliminar esta transacción? Esta acción no se puede deshacer."
     confirm-text="Eliminar" cancel-text="Cancelar" @confirm="confirmDeleteTransaction" />
 
-  <!-- Mensaje de error si no se puede eliminar. -->
-  <div v-if="deleteError" class="delete-error">
-    {{ deleteError }}
-  </div>
+  <!-- Notificación reutilizable para las operaciones de esta sección. -->
+  <ToastMessage v-model="showToast" :message="toastMessage" :type="toastType" />
 </template>
 
 <style scoped>
@@ -811,14 +831,4 @@ td .delete-button {
   font-size: 12px;
 }
 
-/* Mensaje de error al eliminar una transacción. */
-.delete-error {
-  margin-top: 16px;
-  padding: 12px 16px;
-  border: 1px solid rgba(220, 38, 38, 0.25);
-  border-radius: 8px;
-  background: rgba(220, 38, 38, 0.08);
-  color: #dc2626;
-  font-size: 14px;
-}
 </style>
