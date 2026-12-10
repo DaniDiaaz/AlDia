@@ -1,8 +1,11 @@
 // Importamos router de Express para crear rutas independientes.
-import { Router } from "express";
+import { Router } from "express"
 
 // Importamos el pool de conexiones con Postgre.
-import { pool } from "../config/database.js";
+import { pool } from "../config/database.js"
+
+// Importamos el middleware que comprueba los permisos de admin.
+import requireAdmin from "../middleware/requireAdmin.js"
 
 // Creamos el router de categorías.
 const router = Router()
@@ -48,7 +51,7 @@ router.get('/', async (_req, res) => {
 })
 
 // Creamos una categoría o una subcategoría nueva.
-router.post('/', async (req, res) => {
+router.post('/',requireAdmin, async (req, res) => {
     try {
         // Recuperamos los datos enviados desde el frontend.
         const { name, type, color, icon, parent_id } = req.body
@@ -185,7 +188,7 @@ router.post('/', async (req, res) => {
 })
 
 // Actualizamos una categoría existente.
-router.put('/:id', async (req, res) => {
+router.put('/:id',requireAdmin, async (req, res) => {
     try {
         // Recuperamos el identificador y los datos enviados desde el frontend.
         const id = Number(req.params.id)
@@ -381,7 +384,7 @@ router.put('/:id', async (req, res) => {
 })
 
 // Eliminamos una categoría existente.
-router.delete('/:id', async (req, res) => {
+router.delete('/:id',requireAdmin, async (req, res) => {
     try {
         // Recuperamos y validamos el identificador de la categoría.
         const id = Number(req.params.id)

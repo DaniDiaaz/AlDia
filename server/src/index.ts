@@ -19,6 +19,9 @@ import transactionRouter from './routes/transactions.js'
 // Importamos las rutas de presupuestos.
 import budgetRouter from './routes/budgets.js'
 
+// Importamos las rutas de autenticación.
+import authRouter from './routes/auth.js'
+
 // Creamos la aplicación Express.
 const app = express()
 
@@ -39,6 +42,9 @@ app.use('/api/transactions', transactionRouter)
 
 // Registramos las rutas de presupuestos.
 app.use('/api/budgets', budgetRouter)
+
+// Registramos las rutas de autenticación.
+app.use('/api/auth', authRouter)
 
 // Endpoint para comprobar que la API está funcionando.
 app.get('/api/health', (_req, res) => {

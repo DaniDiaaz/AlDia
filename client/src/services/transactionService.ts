@@ -24,8 +24,19 @@ export interface TransactionData {
     transaction_date: string
 }
 
-// Dirección base de nuestra API.
-const API_URL = 'http://localhost:4000/api'
+// Obtenemos la dirección del backend desde las variables de entorno.
+// Si no está definida, utilizamos la dirección local por defecto.
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
+
+// Obtenemos el token de admin guardado en la sesión.
+function getAuthHeaders(): HeadersInit {
+    const token = sessionStorage.getItem('finance_admin_token')
+
+    return {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+    }
+}
 
 // Consultamos todas las transacciones.
 export async function getTransactions(): Promise<Transaction[]> {
@@ -56,7 +67,7 @@ export async function getTransactions(): Promise<Transaction[]> {
 export async function createTransaction(data: TransactionData): Promise<Transaction> {
     const response = await fetch(`${API_URL}/transactions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(data),
     })
 
@@ -77,7 +88,7 @@ export async function updateTransaction(
 ): Promise<Transaction> {
     const response = await fetch(`${API_URL}/transactions/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(data),
     })
 
@@ -95,6 +106,7 @@ export async function updateTransaction(
 export async function deleteTransaction(id: number): Promise<void> {
     const response = await fetch(`${API_URL}/transactions/${id}`, {
         method: 'DELETE',
+        headers: getAuthHeaders(),
     })
 
     if (!response.ok) {

@@ -19,6 +19,12 @@ import {
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import ToastMessage from '@/components/common/ToastMessage.vue'
 
+// Importamos el estado de autenticación del usuario.
+import { useAuth } from '@/composables/useAuth'
+
+// Comprobamos si el usuario ha iniciado sesión como administrador.
+const { isAdmin } = useAuth()
+
 // Obtenemos la fecha actual en formato YYYY-MM-DD.
 const now = new Date()
 const today = [
@@ -192,6 +198,8 @@ onMounted(() => {
 
 // Cargamos una transacción el formulario para poder editarla.
 function startEditTransaction(transaction: Transaction) {
+  if (!isAdmin.value) return
+
   // Guardamos el ID de la transacción que estamos modificando.
   editingTransactionId.value = transaction.id
 
@@ -213,6 +221,8 @@ function startEditTransaction(transaction: Transaction) {
 
 // Cancelamos la edición y devolvemos el formulario a su estado inicial.
 function cancelEditTransaction() {
+  if (!isAdmin.value) return
+
   // Salimos del modo edición.
   editingTransactionId.value = null
 
@@ -226,6 +236,8 @@ function cancelEditTransaction() {
 
 // Guardamos una transacción nueva o actualizamos una existente.
 async function addTransaction(): Promise<void> {
+  if (!isAdmin.value) return
+
   console.log('Se ha ejecutado addTransaction')
   // Validamos los campos obligatorios.
   if (
@@ -285,12 +297,16 @@ async function addTransaction(): Promise<void> {
 
 // Abrimos la ventana de confirmación para eliminar una transacción.
 function deleteTransaction(id: number) {
+  if (!isAdmin.value) return
+
   transactionToDelete.value = id
   showDeleteDialog.value = true
 }
 
 // Eliminamos la transacción después de confirmar la acción.
 async function confirmDeleteTransaction() {
+  if (!isAdmin.value) return
+
   // Comprobamos que exista una transacción seleccionada.
   if (transactionToDelete.value === null) return
 
@@ -340,7 +356,7 @@ async function confirmDeleteTransaction() {
     </section>
 
     <!-- Formulario para registrar movimientos -->
-    <section class="transaction-form-panel">
+    <section v-if="isAdmin" class="transaction-form-panel">
       <h3>Añadir movimiento</h3>
 
       <form @submit.prevent="addTransaction">
@@ -447,7 +463,12 @@ async function confirmDeleteTransaction() {
       <div v-if="transactions.length === 0" class="empty-state">
         <span>📋</span>
         <p>Todavía no tienes movimientos registrados.</p>
-        <small>Añade tu primer ingreso o gasto utilizando el formulario.</small>
+        <small v-if="isAdmin">
+          Añade tu primer ingreso o gasto utilizando el formulario.
+        </small>
+        <small v-else>
+          Todavía no hay movimientos registrados.
+        </small>
       </div>
 
       <!-- Tabla que aparece cuando existen movimientos -->
@@ -460,7 +481,7 @@ async function confirmDeleteTransaction() {
               <th>Fecha</th>
               <th>Tipo</th>
               <th>Cantidad</th>
-              <th>Acciones</th>
+              <th v-if="isAdmin">Acciones</th>
             </tr>
           </thead>
 
@@ -483,13 +504,13 @@ async function confirmDeleteTransaction() {
 
               <td>
                 <!-- Botón para cargar la transacción en el formulario. -->
-                <button class="edit-button" type="button" title="Editar movimiento"
+                <button v-if="isAdmin" class="edit-button" type="button" title="Editar movimiento"
                   @click="startEditTransaction(transaction)">
                   Editar
                 </button>
 
                 <!-- Botón para eliminar la transacción. -->
-                <button class="delete-button" type="button" title="Eliminar movimiento"
+                <button v-if="isAdmin" class="delete-button" type="button" title="Eliminar movimiento"
                   @click="deleteTransaction(transaction.id)">
                   Eliminar
                 </button>
@@ -502,7 +523,7 @@ async function confirmDeleteTransaction() {
 
   </div>
   <!-- Ventana personalizada para confirmar la eliminación. -->
-  <ConfirmDialog v-model="showDeleteDialog" title="Eliminar movimiento"
+  <ConfirmDialog v-if="isAdmin" v-model="showDeleteDialog" title="Eliminar movimiento"
     message="¿Estás seguro de que quieres eliminar esta transacción? Esta acción no se puede deshacer."
     confirm-text="Eliminar" cancel-text="Cancelar" @confirm="confirmDeleteTransaction" />
 

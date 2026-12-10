@@ -14,6 +14,12 @@ import {
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import ToastMessage from '@/components/common/ToastMessage.vue'
 
+// Importamos el estado de autenticación del usuario.
+import { useAuth } from '@/composables/useAuth'
+
+// Comprobamos si el usuario ha iniciado sesión como admin.
+const { isAdmin } = useAuth()
+
 // Almacenamos todas las categorías recibidas desde la API.
 const categories = ref<Category[]>([])
 
@@ -118,6 +124,8 @@ async function loadCategories() {
 
 // Cargamos los datos de una categoría en el formulario para editarla.
 function startEdit(category: Category) {
+  if (!isAdmin.value) return
+
   editingCategoryId.value = category.id
 
   // Copiamos los datos de la categoría seleccionada al formulario.
@@ -134,6 +142,8 @@ function startEdit(category: Category) {
 
 // Guardamos una categoría nueva o actualizamos la que estamos editando.
 async function submitCategory() {
+  if (!isAdmin.value) return
+
   // Evitamos enviar nombres vacíos.
   if (!form.value.name.trim()) {
     showNotification('Introduce un nombre para la categoría.', 'error')
@@ -186,12 +196,16 @@ async function submitCategory() {
 
 // Abrimos la ventana de confirmación para eliminar una categoría.
 function removeCategory(category: Category) {
+  if (!isAdmin.value) return
+
   categoryToDelete.value = category
   showDeleteDialog.value = true
 }
 
 // Eliminamos la categoría después de confirmar la acción.
 async function confirmDeleteCategory() {
+  if (!isAdmin.value) return
+
   // Comprobamos que exista una categoría seleccionada.
   if (!categoryToDelete.value) return
 
@@ -228,13 +242,13 @@ onMounted(loadCategories)
         <p>Organiza tus ingresos y gastos.</p>
       </div>
       <!-- Botón para mostrar el formulario de creación -->
-      <button class="new-category-button" @click="showForm = !showForm">
+      <button v-if="isAdmin" class="new-category-button" @click="showForm = !showForm">
         + Nueva Categoría
       </button>
     </div>
 
     <!-- Formulario para crear una categoría o subcategoría. -->
-    <section v-if="showForm" class="category-form-panel">
+    <section v-if="isAdmin && showForm" class="category-form-panel">
       <h2>{{ editingCategoryId !== null ? 'Editar categoría' : 'Nueva categoría' }}</h2>
 
       <form @submit.prevent="submitCategory">
@@ -333,11 +347,11 @@ onMounted(loadCategories)
                 </span>
 
                 <!-- Botón para editar esta categoría. -->
-                <button type="button" class="edit-category-button" @click="startEdit(category)">
+                <button v-if="isAdmin" type="button" class="edit-category-button" @click="startEdit(category)">
                   Editar
                 </button>
                 <!-- Eliminamos la categoría seleccionada. -->
-                <button class="delete-category-button" type="button" @click="removeCategory(category)">
+                <button v-if="isAdmin" class="delete-category-button" type="button" @click="removeCategory(category)">
                   Eliminar
                 </button>
               </div>
@@ -348,11 +362,11 @@ onMounted(loadCategories)
                   <span class="subcategory-color" :style="{ backgroundColor: child.color }"></span>
                   <span>{{ child.name }}</span>
                   <!-- Botón para editar esta subcategoría. -->
-                  <button type="button" class="edit-category-button" @click="startEdit(child)">
+                  <button v-if="isAdmin" type="button" class="edit-category-button" @click="startEdit(category)">
                     Editar
                   </button>
                   <!-- Eliminamos la categoría seleccionada. -->
-                  <button class="delete-category-button" type="button" @click="removeCategory(child)">
+                  <button v-if="isAdmin" class="delete-category-button" type="button" @click="removeCategory(category)">
                     Eliminar
                   </button>
                 </div>
@@ -387,11 +401,11 @@ onMounted(loadCategories)
                   {{ category.name }}
                 </span>
                 <!-- Botón para editar esta categoría. -->
-                <button type="button" class="edit-category-button" @click="startEdit(category)">
+                <button v-if="isAdmin" type="button" class="edit-category-button" @click="startEdit(category)">
                   Editar
                 </button>
                 <!-- Eliminamos la categoría seleccionada. -->
-                <button class="delete-category-button" type="button" @click="removeCategory(category)">
+                <button v-if="isAdmin" class="delete-category-button" type="button" @click="removeCategory(category)">
                   Eliminar
                 </button>
               </div>
@@ -402,11 +416,11 @@ onMounted(loadCategories)
                   <span class="subcategory-color" :style="{ backgroundColor: child.color }"></span>
                   <span>{{ child.name }}</span>
                   <!-- Botón para editar esta subcategoría. -->
-                  <button type="button" class="edit-category-button" @click="startEdit(child)">
+                  <button v-if="isAdmin" type="button" class="edit-category-button" @click="startEdit(category)">
                     Editar
                   </button>
                   <!-- Eliminamos la categoría seleccionada. -->
-                  <button class="delete-category-button" type="button" @click="removeCategory(child)">
+                  <button v-if="isAdmin" class="delete-category-button" type="button" @click="removeCategory(category)">
                     Eliminar
                   </button>
                 </div>
@@ -419,7 +433,7 @@ onMounted(loadCategories)
   </main>
 
   <!-- Ventana personalizada para confirmar la eliminación. -->
-  <ConfirmDialog v-model="showDeleteDialog" title="Eliminar categoría"
+  <ConfirmDialog v-if="isAdmin" v-model="showDeleteDialog" title="Eliminar categoría"
     :message="`¿Estás seguro de que quieres eliminar la categoría '${categoryToDelete?.name ?? ''}'? Esta acción no se puede deshacer.`"
     confirm-text="Eliminar" cancel-text="Cancelar" @confirm="confirmDeleteCategory" />
 
@@ -532,7 +546,6 @@ onMounted(loadCategories)
   color: var(--color-text);
   font-size: 14px;
   font-weight: 600;
-  justify-content: space-between;
 }
 
 .category-color {
@@ -543,6 +556,8 @@ onMounted(loadCategories)
 }
 
 .category-name {
+  flex: 1;
+  min-width: 0;
   font-size: 14px;
 }
 
@@ -563,7 +578,6 @@ onMounted(loadCategories)
   gap: 9px;
   color: var(--color-text-secondary);
   font-size: 13px;
-  justify-content: space-between;
 }
 
 .subcategory-color {

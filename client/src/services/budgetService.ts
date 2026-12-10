@@ -1,5 +1,16 @@
-// URL base de nuestra API.
-const API_URL = 'http://localhost:4000/api'
+// Obtenemos la dirección del backend desde las variables de entorno.
+// Si no está definida, utilizamos la dirección local por defecto.
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
+
+// Obtenemos las cebeceras necesarias para las operaciones de admin.
+function getAuthHeaders(): HeadersInit {
+    const token = sessionStorage.getItem('finance_admin_token')
+
+    return {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+    }
+}
 
 // Estructura de un presupuesto recibido desdel el backend.
 export interface Budget {
@@ -54,9 +65,7 @@ export async function getBudgets(month: string): Promise<Budget[]> {
 export async function createBudget(budget: BudgetData): Promise<void> {
     const response = await fetch(`${API_URL}/budgets`, {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
+        headers: getAuthHeaders(),
         body: JSON.stringify(budget)
     })
 
@@ -72,9 +81,7 @@ export async function updateBudget(
 ): Promise<void> {
     const response = await fetch(`${API_URL}/budgets/${id}`, {
         method: 'PUT',
-        headers: {
-            'Content-Type': 'application/json'
-        },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ monthly_limit })
     })
 
@@ -86,7 +93,8 @@ export async function updateBudget(
 // Eliminar un presupuesto.
 export async function deleteBudget(id: number): Promise<void> {
     const response = await fetch(`${API_URL}/budgets/${id}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: getAuthHeaders(),
     })
 
     if (!response.ok) {

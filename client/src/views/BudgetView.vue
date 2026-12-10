@@ -20,6 +20,12 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 // Importamos el componente reutilizable de notificaciones.
 import ToastMessage from '@/components/common/ToastMessage.vue'
 
+// Importamos el estado de autenticación del usuario.
+import { useAuth } from '@/composables/useAuth'
+
+// Comprobamos si el usuario ha iniciado sesión como administrador.
+const { isAdmin } = useAuth()
+
 // Guardamos las categorías y presupuestos recibidos desde la API.
 const categories = ref<Category[]>([])
 const budgets = ref<Budget[]>([])
@@ -137,6 +143,8 @@ function changeMonth() {
 
 // Creamos un nuevo presupuesto utilizando los datos del formulario.
 async function handleCreateBudget() {
+    if (!isAdmin.value) return
+
     // Comprobamos que se hayan introducido todos los datos.
     if (!selectedCategoryId.value || !monthlyLimit.value || monthlyLimit.value <= 0) {
         showNotification('Selecciona una categoría e introduce un límite válido.', 'error')
@@ -180,6 +188,8 @@ async function handleCreateBudget() {
 
 // Activamos el modo edición de un presupuesto.
 function startEditing(budget: Budget) {
+    if (!isAdmin.value) return
+
     editingBudgetId.value = budget.id
     editedLimit.value = budget.monthly_limit
 
@@ -187,12 +197,16 @@ function startEditing(budget: Budget) {
 
 // Cancelamos la edición del presupuesto.
 function cancelEditing() {
+    if (!isAdmin.value) return
+
     editingBudgetId.value = null
     editedLimit.value = null
 }
 
 // Guardamos el nuevo límite del presupuesto.
 async function handleUpdateBudget(id: number) {
+    if (!isAdmin.value) return
+
     // Comprobamos que el límite sea válido.
     if (!editedLimit.value || editedLimit.value <= 0) {
         showNotification('Introduce un límite mensual válido.', 'error')
@@ -222,12 +236,16 @@ async function handleUpdateBudget(id: number) {
 
 // Abrimos la ventana de confirmación para eliminar un presupuesto.
 function handleDeleteBudget(id: number) {
+    if (!isAdmin.value) return
+
     budgetToDelete.value = id
     showDeleteDialog.value = true
 }
 
 // Eliminamos el presupuesto después de confirmar la acción.
 async function confirmDeleteBudget() {
+    if (!isAdmin.value) return
+
     // Comprobamos que existe un presupuesto seleccionado.
     if (budgetToDelete.value === null) {
         return
@@ -279,7 +297,7 @@ onMounted(() => {
 
 
         <!-- Formulario para crear un presupuesto. -->
-        <section class="budget-form-panel">
+        <section v-if="isAdmin" class="budget-form-panel">
             <h3>Nuevo presupuesto</h3>
 
             <form @submit.prevent="handleCreateBudget">
@@ -391,7 +409,7 @@ onMounted(() => {
                 </div>
 
                 <!-- Acciones para editar o eliminar el presupuesto. -->
-                <div class="budget-actions">
+                <div v-if="isAdmin" class="budget-actions">
 
                     <!-- Campo de edición cuando seleccionamos un presupuesto. -->
                     <template v-if="editingBudgetId === budget.id">
@@ -427,7 +445,7 @@ onMounted(() => {
         </section>
     </div>
     <!-- Ventana personalizada para confirmar la eliminación. -->
-    <ConfirmDialog v-model="showDeleteDialog" title="Eliminar presupuesto"
+    <ConfirmDialog v-if="isAdmin" v-model="showDeleteDialog" title="Eliminar presupuesto"
         message="¿Estás seguro de que quieres eliminar este presupuesto? Esta acción no se puede deshacer."
         confirm-text="Eliminar" cancel-text="Cancelar" @confirm="confirmDeleteBudget" />
 

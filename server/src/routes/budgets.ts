@@ -1,8 +1,11 @@
 // Importamos router para crear las rutas de presupuestos.
-import { Router } from "express";
+import { Router } from "express"
 
 // Importamos la conexión con Postgre.
-import { pool } from "../config/database.js";
+import { pool } from "../config/database.js"
+
+// Importamos el middleware que comprueba los permisos de administrador.
+import requireAdmin from '../middleware/requireAdmin.js'
 
 // Creamos el router de presupuestos.
 const router = Router();
@@ -116,7 +119,7 @@ router.get("/", async (req, res) => {
 });
 
 // Creamos un nuevo presupuesto.
-router.post("/", async (req, res) => {
+router.post("/",requireAdmin,  async (req, res) => {
   try {
     // Recibimos los datos enviados desde el frontend.
     const { category_id, budget_month, monthly_limit } = req.body;
@@ -215,7 +218,7 @@ router.post("/", async (req, res) => {
 });
 
 // Notificamos el límite de un presupuesto existente.
-router.put("/:id", async (req, res) => {
+router.put("/:id",requireAdmin, async (req, res) => {
   try {
     // Obtenemos el identificador de la URL.
     const id = Number(req.params.id);
@@ -279,7 +282,7 @@ router.put("/:id", async (req, res) => {
 });
 
 // Eliminamos un presupuesto.
-router.delete("/:id", async (req, res) => {
+router.delete("/:id",requireAdmin, async (req, res) => {
   try {
     // Obtenemos el identificador del presupuesto.
     const id = Number(req.params.id);
