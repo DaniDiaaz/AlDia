@@ -79,8 +79,8 @@ app.get('/api/health/db', async (_req, res) => {
     }
 })
 
-// Iniciamos el servidor y mostramos el puerto en la consola.
-app.listen(PORT, () => {
-    console.log(`FINANCE API escuchando en http://localhost:${PORT}`)
+// Iniciamos el servidor escuchando en todas las interfaces de red.
+app.listen(Number(PORT), '0.0.0.0', () => {
+    console.log(`FINANCE API escuchando en ${PORT}`)
 })
 
