@@ -8,6 +8,12 @@ interface LoginResponse {
     token: string
 }
 
+// Definimos la respuesta de las operaciones de autenticación.
+interface AuthResponse {
+    status: string
+    message: string
+}
+
 // Iniciamos sesión como admin.
 export async function login(password: string): Promise<string> {
     // Enviamos la contraseña al backend.
@@ -29,6 +35,41 @@ export async function login(password: string): Promise<string> {
 
     // Devolvemos el token de admin.
     return (data as LoginResponse).token
+}
+
+// Cambiamos la contraseña de admin.
+export async function changePassword(
+    currentPassword: string,
+    newPassword: string
+): Promise<void> {
+    // Obtenemos el token de admin.
+    const token = getAdminToken()
+
+    // Comprobamos que existe una sesión iniciada.
+    if (!token) {
+        throw new Error('Debes iniciar sesión como administrador.')
+    }
+
+    // Enviamos las contraseñas al backend.
+    const response = await fetch(`${API_URL}/auth/change-password`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+            currentPassword,
+            newPassword
+        })
+    })
+
+    // Obtenemos la respuesta del servidor.
+    const data = await response.json() as AuthResponse
+
+    // Comprobamos si el cambio se ha realizado correctamente.
+    if (!response.ok) {
+        throw new Error(data.message || 'No se ha podido cambiar la contraseña.')
+    }
 }
 
 // Cerramos la sesión eliminando el token del navegador.

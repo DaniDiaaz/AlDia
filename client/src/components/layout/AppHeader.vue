@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref } from 'vue'
 
 // Importamos la lógica compartida de los temas.
 import { useTheme } from '@/composables/useTheme'
 
 // Importamos el sistema de autenticación.
 import { useAuth } from '@/composables/useAuth'
-
-// Obtenemos la ruta actual para identificar la ruta seleccionada.
-const route = useRoute()
 
 // Recuperamos el estado y la función para cambiar el tema.
 const { isDark, toggleTheme } = useTheme()
@@ -29,23 +25,12 @@ const isLoading = ref(false)
 // Guardamos los posibles errores de autenticación.
 const loginError = ref('')
 
-// Relacionamos cada nombre de ruta con el título que aparecerá en la cabecera.
-const pageTitles: Record<string, string> = {
-    dashboard: 'Dashboard',
-    transactions: 'Transacciones',
-}
-
-// Calculamos el título automáticamente cuando cambia la ruta.
-const pageTitle = computed(() => {
-    return pageTitles[route.name as string] ?? 'FINANCE'
-})
-
 // Obtenemos la fecha actual con formato español.
 const currentDate = new Intl.DateTimeFormat('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
 }).format(new Date())
 
 // Abrimos el formulario de inicio de sesión.
@@ -101,9 +86,9 @@ function handleLogout(): void {
   <!-- Cabecera superior de la aplicación -->
   <header class="app-header">
 
-    <!-- Información de la página actual -->
-    <div class="header-page">
-      <h1>{{ pageTitle }}</h1>
+    <!-- Fecha actual -->
+    <div class="header-date">
+      <span class="date-label">Hoy</span>
       <p>{{ currentDate }}</p>
     </div>
 
@@ -111,13 +96,8 @@ function handleLogout(): void {
     <div class="header-actions">
 
       <!-- Botón que alterna entre el tema claro y el oscuro -->
-      <button
-        class="theme-button"
-        type="button"
-        :title="isDark ? 'Activar tema claro' : 'Activar tema oscuro'"
-        :aria-label="isDark ? 'Activar tema claro' : 'Activar tema oscuro'"
-        @click="toggleTheme"
-      >
+      <button class="theme-button" type="button" :title="isDark ? 'Activar tema claro' : 'Activar tema oscuro'"
+        :aria-label="isDark ? 'Activar tema claro' : 'Activar tema oscuro'" @click="toggleTheme">
         {{ isDark ? '☀️' : '🌙' }}
       </button>
 
@@ -129,22 +109,12 @@ function handleLogout(): void {
           <span>{{ isAdmin ? 'Administrador' : 'Modo lectura' }}</span>
 
           <!-- Botón para iniciar sesión -->
-          <button
-            v-if="!isAdmin"
-            class="auth-button login-button"
-            type="button"
-            @click="openLogin"
-          >
+          <button v-if="!isAdmin" class="auth-button login-button" type="button" @click="openLogin">
             Iniciar sesión
           </button>
 
           <!-- Botón para cerrar sesión -->
-          <button
-            v-else
-            class="auth-button logout-button"
-            type="button"
-            @click="handleLogout"
-          >
+          <button v-else class="auth-button logout-button" type="button" @click="handleLogout">
             Cerrar sesión
           </button>
         </div>
@@ -154,26 +124,12 @@ function handleLogout(): void {
   </header>
 
   <!-- Ventana de inicio de sesión -->
-  <div
-    v-if="showLogin"
-    class="login-overlay"
-    @click.self="closeLogin"
-  >
-    <section
-      class="login-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="login-title"
-    >
+  <div v-if="showLogin" class="login-overlay" @click.self="closeLogin">
+    <section class="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
       <div class="login-header">
         <h2 id="login-title">Acceso de administrador</h2>
 
-        <button
-          class="close-button"
-          type="button"
-          aria-label="Cerrar"
-          @click="closeLogin"
-        >
+        <button class="close-button" type="button" aria-label="Cerrar" @click="closeLogin">
           ×
         </button>
       </div>
@@ -185,15 +141,8 @@ function handleLogout(): void {
       <form @submit.prevent="handleLogin">
         <label for="admin-password">Contraseña</label>
 
-        <input
-          id="admin-password"
-          v-model="password"
-          type="password"
-          placeholder="Introduce tu contraseña"
-          autocomplete="current-password"
-          required
-          autofocus
-        />
+        <input id="admin-password" v-model="password" type="password" placeholder="Introduce tu contraseña"
+          autocomplete="current-password" required autofocus />
 
         <!-- Mensaje de error -->
         <p v-if="loginError" class="login-error">
@@ -201,19 +150,11 @@ function handleLogout(): void {
         </p>
 
         <div class="login-actions">
-          <button
-            class="cancel-button"
-            type="button"
-            @click="closeLogin"
-          >
+          <button class="cancel-button" type="button" @click="closeLogin">
             Cancelar
           </button>
 
-          <button
-            class="submit-button"
-            type="submit"
-            :disabled="isLoading"
-          >
+          <button class="submit-button" type="submit" :disabled="isLoading">
             {{ isLoading ? 'Accediendo...' : 'Iniciar sesión' }}
           </button>
         </div>
@@ -234,18 +175,23 @@ function handleLogout(): void {
   border-bottom: 1px solid var(--color-border);
 }
 
-/* Título y fecha de la página */
-.header-page h1 {
-  margin: 0 0 5px;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--color-text);
+/* Fecha actual */
+.header-date {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
-.header-page p {
+.date-label {
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.header-date p {
   margin: 0;
-  font-size: 13px;
   color: var(--color-text-secondary);
+  font-size: 13px;
 }
 
 /* Agrupación de las acciones */
@@ -457,7 +403,7 @@ function handleLogout(): void {
     gap: 7px;
   }
 
-  .user-info > span {
+  .user-info>span {
     font-size: 12px;
   }
 }

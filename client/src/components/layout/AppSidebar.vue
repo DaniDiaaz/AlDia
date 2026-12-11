@@ -37,7 +37,7 @@ const menuItems = [
     <!-- Identidad y nombre de la aplicación -->
     <div class="sidebar-brand">
       <div class="brand-icon">F</div>
-      <span>FINANCE</span>
+      <span>Finance</span>
     </div>
 
     <!-- Opciones principales de navegación -->
@@ -92,9 +92,9 @@ const menuItems = [
   gap: 12px;
   padding: 0 8px;
   margin-bottom: 45px;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 1px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--color-text);
 }
 
@@ -108,7 +108,7 @@ const menuItems = [
   border-radius: 10px;
   background-color: #16a36a;
   color: #ffffff;
-  font-size: 20px;
+  font-size: 18px;
 }
 
 /* Título de la sección de navegación */
