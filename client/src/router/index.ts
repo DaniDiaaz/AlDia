@@ -9,6 +9,7 @@ import TransactionView from '@/views/TransactionView.vue'
 import CategoriesView from '@/views/CategoriesView.vue'
 import BudgetView from '@/views/BudgetView.vue'
 import StatisticsView from '@/views/StatisticsView.vue'
+import SettingsView from '@/views/SettingsView.vue'
 
 // Configuramos las rutas de navegación.
 const router = createRouter({
@@ -50,6 +51,12 @@ const router = createRouter({
           path: 'statistics',
           name: 'statistics',
           component: StatisticsView
+        },
+        {
+          // Dirección para configurar las preferencias de FINANCE.
+          path: 'settings',
+          name: 'settings',
+          component: SettingsView
         },
       ],
     },
