@@ -79,7 +79,7 @@ async function handleChangePassword(): Promise<void> {
     <header class="page-header">
       <div>
         <h1>Configuración</h1>
-        <p>Personaliza las preferencias de FINANCE.</p>
+        <p>Personaliza las preferencias de AlDía.</p>
       </div>
     </header>
 
@@ -224,14 +224,14 @@ async function handleChangePassword(): Promise<void> {
     <section class="settings-section">
       <div class="section-header">
         <h2>Aplicación</h2>
-        <p>Información general de FINANCE.</p>
+        <p>Información general de AlDía.</p>
       </div>
 
       <div class="settings-card">
         <div class="setting-information">
           <div class="setting-icon">💰</div>
           <div>
-            <h3>FINANCE</h3>
+            <h3>AlDía</h3>
             <p>Aplicación de gestión de finanzas personales.</p>
           </div>
         </div>

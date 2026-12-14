@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
+// Recibimos el estado de apertura del menú móvil.
+defineProps<{
+  isOpen: boolean
+}>()
+
+// Emitimos el evento para cerrar el menú.
+defineEmits<{
+  close: []
+}>()
+
 // Definimos las opciones de navegación del menú lateral.
 // Cada opción tiene un nombre, una ruta y un icono.
 const menuItems = [
@@ -33,11 +43,11 @@ const menuItems = [
 </script>
 
 <template>
-  <aside class="sidebar">
+  <aside class="sidebar" :class="{ 'sidebar-open': isOpen }">
     <!-- Identidad y nombre de la aplicación -->
     <div class="sidebar-brand">
-      <div class="brand-icon">F</div>
-      <span>Finance</span>
+      <img src="/favicon.svg" alt="Logotipo de AlDía" class="brand-icon">
+      <span>AlDía</span>
     </div>
 
     <!-- Opciones principales de navegación -->
@@ -45,13 +55,8 @@ const menuItems = [
       <p class="navigation-title">MENÚ PRINCIPAL</p>
 
       <!-- Generamos un enlace por cada opción del menú -->
-      <RouterLink
-        v-for="item in menuItems"
-        :key="item.path"
-        :to="item.path"
-        class="navigation-link"
-        :exact-active-class="'active'"
-      >
+      <RouterLink v-for="item in menuItems" :key="item.path" :to="item.path" class="navigation-link"
+        :exact-active-class="'active'" @click="$emit('close')">
         <span class="navigation-icon">{{ item.icon }}</span>
         <span>{{ item.name }}</span>
       </RouterLink>
@@ -59,7 +64,7 @@ const menuItems = [
 
     <!-- Acceso a la configuración de la aplicación -->
     <div class="sidebar-footer">
-      <RouterLink to="/settings" class="navigation-link">
+      <RouterLink to="/settings" class="navigation-link" @click="$emit('close')">
         <span class="navigation-icon">⚙️</span>
         <span>Configuración</span>
       </RouterLink>
@@ -85,7 +90,7 @@ const menuItems = [
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Logotipo y nombre de FINANCE */
+/* Logotipo y nombre de AlDía */
 .sidebar-brand {
   display: flex;
   align-items: center;
@@ -98,17 +103,13 @@ const menuItems = [
   color: var(--color-text);
 }
 
-/* Cuadrado verde que representa el logotipo */
+/* Icono de la aplicación AlDía */
 .brand-icon {
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 40px;
+  height: 40px;
+  display: block;
+  object-fit: contain;
   border-radius: 10px;
-  background-color: #16a36a;
-  color: #ffffff;
-  font-size: 18px;
 }
 
 /* Título de la sección de navegación */
@@ -154,5 +155,33 @@ const menuItems = [
 /* Mantiene la configuración en la parte inferior */
 .sidebar-footer {
   margin-top: auto;
+}
+
+/* Evitamos que el menú se comprima en escritorio */
+.sidebar {
+  flex-shrink: 0;
+}
+
+/* Adaptación del menú para móviles */
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 100;
+    width: 270px;
+    min-height: 100vh;
+    overflow-y: auto;
+
+    /* Ocultamos el menú fuera de la pantalla */
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+  }
+
+  /* Mostramos el menú cuando está abierto */
+  .sidebar.sidebar-open {
+    transform: translateX(0);
+  }
 }
 </style>

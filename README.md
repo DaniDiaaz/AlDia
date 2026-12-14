@@ -1,5 +1,5 @@
 @"
-# FINANCE
+# AlDía
 
 Aplicacion web de gestion financiera personal.
 

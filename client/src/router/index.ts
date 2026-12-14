@@ -3,7 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 // Importamos el layout que contendrá el menú y las páginas.
 import AppLayout from '@/components/layout/AppLayout.vue'
 
-// Importamos las páginas de FINANCE.
+// Importamos las páginas de AlDía.
 import DashboardView from '../views/DashboardView.vue'
 import TransactionView from '@/views/TransactionView.vue'
 import CategoriesView from '@/views/CategoriesView.vue'
@@ -53,7 +53,7 @@ const router = createRouter({
           component: StatisticsView
         },
         {
-          // Dirección para configurar las preferencias de FINANCE.
+          // Dirección para configurar las preferencias de AlDía.
           path: 'settings',
           name: 'settings',
           component: SettingsView

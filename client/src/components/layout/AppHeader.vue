@@ -7,6 +7,11 @@ import { useTheme } from '@/composables/useTheme'
 // Importamos el sistema de autenticación.
 import { useAuth } from '@/composables/useAuth'
 
+// Emitimos el evento para abrir o cerrar el menú móvil.
+const emit = defineEmits<{
+  'toggle-menu': []
+}>()
+
 // Recuperamos el estado y la función para cambiar el tema.
 const { isDark, toggleTheme } = useTheme()
 
@@ -85,6 +90,11 @@ function handleLogout(): void {
 <template>
   <!-- Cabecera superior de la aplicación -->
   <header class="app-header">
+
+    <!-- Botón para abrir el menú en móviles -->
+    <button class="menu-toggle" type="button" aria-label="Abrir menú de navegación" @click="emit('toggle-menu')">
+      ☰
+    </button>
 
     <!-- Fecha actual -->
     <div class="header-date">
@@ -405,6 +415,60 @@ function handleLogout(): void {
 
   .user-info>span {
     font-size: 12px;
+  }
+}
+
+/* Botón del menú móvil: oculto en escritorio */
+.menu-toggle {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 21px;
+  cursor: pointer;
+}
+
+/* Adaptación de la cabecera para móviles */
+@media (max-width: 768px) {
+  .app-header {
+    min-height: 75px;
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  .menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .header-date {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .header-date p {
+    font-size: 11px;
+  }
+
+  .header-actions {
+    gap: 10px;
+  }
+
+  .user-avatar {
+    display: none;
+  }
+
+  .user-profile {
+    font-size: 11px;
+  }
+
+  .user-info > span {
+    font-size: 11px;
   }
 }
 </style>

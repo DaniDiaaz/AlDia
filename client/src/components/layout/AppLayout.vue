@@ -1,8 +1,22 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 
 // Importamos los componentes que forman la estructura principal.
-import AppSidebar from './AppSidebar.vue';
-import AppHeader from './AppHeader.vue';
+import AppSidebar from './AppSidebar.vue'
+import AppHeader from './AppHeader.vue'
+
+// Comprobamos si el menú móvil está abierto.
+const isMobileMenuOpen = ref(false)
+
+// Abrimos o cerramos el menú móvil.
+function toggleMobileMenu(): void {
+  isMobileMenuOpen.value = !isMobileMenuOpen.value
+}
+
+// Cerramos el menú móvil.
+function closeMobileMenu(): void {
+  isMobileMenuOpen.value = false
+}
 </script>
 
 <template>
@@ -10,13 +24,23 @@ import AppHeader from './AppHeader.vue';
   <div class="app-layout">
 
     <!-- Navegación lateral -->
-    <AppSidebar />
+    <AppSidebar
+      :is-open="isMobileMenuOpen"
+      @close="closeMobileMenu"
+    />
+
+    <!-- Fondo que aparece detrás del menú móvil -->
+    <div
+      v-if="isMobileMenuOpen"
+      class="mobile-menu-overlay"
+      @click="closeMobileMenu"
+    ></div>
 
     <!-- Zona principal de contenido -->
     <div class="main-content">
 
       <!-- Cabecera superior -->
-      <AppHeader />
+      <AppHeader @toggle-menu="toggleMobileMenu" />
 
       <!-- Aquí se muestran las diferentes páginas -->
       <main class="page-content">
@@ -27,13 +51,11 @@ import AppHeader from './AppHeader.vue';
   </div>
 </template>
 
-
 <style>
 /* Evitamos diferencias de dimensiones entre elementos */
 * {
   box-sizing: border-box;
 }
-
 
 /* Colores generales del tema claro */
 :root {
@@ -75,7 +97,6 @@ import AppHeader from './AppHeader.vue';
   --sidebar-active-text: #4ade80;
 }
 
-
 /* Estilos generales de la aplicación */
 body {
   margin: 0;
@@ -89,6 +110,7 @@ body {
 .app-layout {
   display: flex;
   min-height: 100vh;
+  width: 100%;
 }
 
 /* Zona situada a la derecha del menú */
@@ -103,5 +125,21 @@ body {
 .page-content {
   padding: 0;
   min-height: calc(100vh - 90px);
+}
+
+/* Fondo oscuro detrás del menú móvil */
+.mobile-menu-overlay {
+  display: none;
+}
+
+/* Adaptación para móviles */
+@media (max-width: 768px) {
+  .mobile-menu-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    background-color: rgb(0 0 0 / 45%);
+  }
 }
 </style>

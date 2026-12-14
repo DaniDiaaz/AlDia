@@ -50,7 +50,7 @@ app.use('/api/auth', authRouter)
 app.get('/api/health', (_req, res) => {
     res.json({
         status: 'ok',
-        message: 'FINANCE API funcionando correctamente',
+        message: 'AlDía API funcionando correctamente',
     })
 })
 
@@ -81,6 +81,6 @@ app.get('/api/health/db', async (_req, res) => {
 
 // Iniciamos el servidor escuchando en todas las interfaces de red.
 app.listen(Number(PORT), '0.0.0.0', () => {
-    console.log(`FINANCE API escuchando en ${PORT}`)
+    console.log(`AlDía API escuchando en ${PORT}`)
 })
 
