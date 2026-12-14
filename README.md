@@ -1,24 +1,181 @@
-@"
 # AlDía
 
-Aplicacion web de gestion financiera personal.
+**Aplicación web de gestión de finanzas personales.**
 
-## Tecnologias
+AlDía es una aplicación diseñada para ayudar a gestionar las finanzas personales de forma sencilla e intuitiva. Permite controlar ingresos, gastos, categorías y presupuestos mensuales desde una única plataforma.
+
+El proyecto está desarrollado con Vue 3, TypeScript, Node.js, Express y PostgreSQL, utilizando una arquitectura cliente-servidor.
+
+---
+
+## Características principales
+
+- **Dashboard financiero:** consulta el balance actual, los ingresos, los gastos y el ahorro del mes.
+- **Gestión de transacciones:** registra, consulta, modifica y elimina ingresos y gastos.
+- **Categorías:** organiza los movimientos mediante categorías y subcategorías personalizadas.
+- **Presupuestos:** establece límites mensuales por categoría y consulta el gasto realizado.
+- **Estadísticas:** visualiza información sobre la actividad financiera.
+- **Autenticación:** acceso de administrador mediante contraseña.
+- **Modo visitante:** permite consultar la información sin modificarla.
+- **Configuración:** personaliza la apariencia y gestiona la contraseña de administrador.
+- **Diseño responsive:** interfaz adaptada a ordenadores, tablets y dispositivos móviles.
+- **Tema claro y oscuro:** posibilidad de cambiar la apariencia de la aplicación.
+
+## Tecnologías utilizadas
+
+### Frontend
 
 - Vue 3
 - TypeScript
-- Node.js
-- Express
-- PostgreSQL
+- Vite
+- Vue Router
 - Chart.js
 
-## Estructura
+### Backend
 
-- client: aplicacion frontend.
-- server: API backend.
-- database: scripts SQL.
+- Node.js
+- Express
+- TypeScript
+- PostgreSQL
+- JWT
+- bcryptjs
 
-## Estado
+### Infraestructura y despliegue
 
-Proyecto en desarrollo.
-"@ | Set-Content "README.md" -Encoding UTF8
+- PostgreSQL en Neon
+- Render para el despliegue del frontend y backend
+- Git y GitHub para el control de versiones
+
+## Arquitectura del proyecto
+
+El proyecto está organizado en tres directorios principales:
+
+```text
+AlDia/
+│
+├── client/                 # Aplicación frontend
+│   ├── public/             # Recursos públicos e iconos
+│   └── src/
+│       ├── components/     # Componentes reutilizables
+│       ├── composables/    # Lógica reutilizable de Vue
+│       ├── router/         # Configuración de rutas
+│       ├── services/       # Comunicación con la API
+│       └── views/          # Páginas de la aplicación
+│
+├── server/                 # API backend
+│   └── src/
+│       ├── config/         # Configuración de la base de datos
+│       ├── middleware/     # Middleware de autenticación
+│       └── routes/         # Rutas de la API
+│
+└── database/               # Scripts SQL
+```
+
+## Instalación y ejecución local
+
+### Requisitos previos
+
+- Node.js
+- npm
+- PostgreSQL o una base de datos PostgreSQL accesible
+
+### 1. Clonar el repositorio
+
+```bash
+git clone https://github.com/DaniDiaaz/AlDia.git
+cd AlDia
+```
+
+### 2. Configurar el backend
+
+```bash
+cd server
+npm install
+```
+
+Crear un archivo `.env` dentro de `server` con las variables de entorno necesarias:
+
+```env
+PORT=4000
+DATABASE_URL=tu_url_de_postgresql
+JWT_SECRET=tu_clave_secreta
+ADMIN_PASSWORD_HASH=tu_hash_bcrypt
+NODE_ENV=development
+```
+
+Iniciar el servidor en modo desarrollo:
+
+```bash
+npm run dev
+```
+
+La API estará disponible en:
+
+```text
+http://localhost:4000
+```
+
+### 3. Configurar el frontend
+
+En otra terminal:
+
+```bash
+cd client
+npm install
+```
+
+Crear un archivo `.env` dentro de `client`:
+
+```env
+VITE_API_URL=http://localhost:4000/api
+```
+
+Iniciar la aplicación:
+
+```bash
+npm run dev
+```
+
+Vite mostrará la dirección local desde la que se puede acceder a AlDía.
+
+## API
+
+El backend proporciona una API REST para gestionar los datos de la aplicación.
+
+Principales grupos de rutas:
+
+| Recurso | Ruta |
+|---|---|
+| Salud de la API | `/api/health` |
+| Estado de la base de datos | `/api/health/db` |
+| Autenticación | `/api/auth` |
+| Categorías | `/api/categories` |
+| Transacciones | `/api/transactions` |
+| Presupuestos | `/api/budgets` |
+
+Las operaciones que modifican información requieren autenticación de administrador.
+
+## Seguridad
+
+- Las contraseñas se almacenan mediante hashes bcrypt.
+- La autenticación utiliza tokens JWT.
+- Las operaciones de modificación están protegidas mediante middleware.
+- Las credenciales y variables sensibles se mantienen fuera del repositorio mediante archivos `.env`.
+
+**Importante:** no publiques nunca contraseñas, hashes, tokens ni cadenas de conexión reales.
+
+## Despliegue
+
+La aplicación está desplegada utilizando:
+
+- **Frontend:** Render Static Site.
+- **Backend:** Render Web Service.
+- **Base de datos:** Neon PostgreSQL.
+
+## Estado del proyecto
+
+AlDía cuenta con las funcionalidades principales implementadas y desplegadas. El proyecto continúa abierto a mejoras y nuevas funcionalidades.
+
+---
+
+**AlDía — Mantén tus finanzas al día.**
