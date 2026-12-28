@@ -199,4 +199,19 @@ body {
     font-size: 16px;
   }
 }
+
+/* Safari en iPhone da a los campos de fecha un ancho propio que puede salirse de la pantalla. */
+@media (max-width: 768px) {
+  #app input[type='date'],
+  #app input[type='month'] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #app input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+}
 </style>
