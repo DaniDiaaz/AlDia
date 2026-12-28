@@ -12,29 +12,34 @@ import { getTransactions, type Transaction } from '@/services/transactionService
 // Importamos el servicio para consultar los presupuestos mensuales.
 import { getBudgets, type Budget } from '@/services/budgetService'
 
+// Importamos la función que obtiene el mes actual.
+import { getCurrentMonth } from '@/utils/date'
+
+// Guardamos los posibles errores de carga.
+const transactionError = ref(false)
+const budgetError = ref(false)
+
+// Indicamos si las transacciones ya se han cargado.
+const transactionsLoaded = ref(false)
+
 // Guardamos las transacciones guardadas de Postgre.
 const transactions = ref<Transaction[]>([])
 
 // Guardamos los presupuestos del mes actual.
 const budgets = ref<Budget[]>([])
 
-// Obtenemos el mes actual utilizando la fecha local.
-const currentMonth = computed(() => {
-  const now = new Date()
-
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-})
-
 // Guardamos el mes que el usuario quiere consultar. Inicialmente seleccionamos el mes actual.
-const selectedMonth = ref(currentMonth.value)
+const selectedMonth = ref(getCurrentMonth())
 
 // Cargamos las transacciones y los presupuestosal entrar en el Dashboard.
 onMounted(async () => {
   try {
     // Cargamos las transacciones del backend.
     transactions.value = await getTransactions()
-
+    transactionsLoaded.value = true
   } catch (error) {
+    transactionError.value = true
+
     // Mostramos cualquier error durante la carga.
     console.error('Error al cargar las transacciones del Dashboard:', error)
   }
@@ -42,10 +47,26 @@ onMounted(async () => {
 
 // Actualizamos los presupuestos cuando cambia el mes seleccionado.
 watch(selectedMonth, async (newMonth) => {
+  budgetError.value = false
+
+  // El selector queda vacío si el usuario borra el mes.
+  if (!newMonth) {
+    budgets.value = []
+    return
+  }
+
   try {
     // Consultamos los presupuestos del mes elegido.
-    budgets.value = await getBudgets(newMonth)
+    const monthBudgets = await getBudgets(newMonth)
+
+    // Ignoramos la respuesta si mientras tanto se ha elegido otro mes.
+    if (newMonth === selectedMonth.value) budgets.value = monthBudgets
   } catch (error) {
+    if (newMonth === selectedMonth.value) {
+      budgets.value = []
+      budgetError.value = true
+    }
+
     console.error('Error al cargar los presupuestos del Dashboard:', error)
   }
 }, {
@@ -189,32 +210,37 @@ function formatCurrency(amount: number): string {
   }).format(amount)
 }
 
+// Evitamos mostrar 0 € cuando todavía no conocemos los datos.
+function formatSummary(amount: number): string {
+  return transactionsLoaded.value ? formatCurrency(amount) : '—'
+}
+
 // Definimos las tarjetas con los importes calculados.
 const summaryCards = computed(() => [
   {
     title: 'BALANCE ACTUAL',
-    amount: formatCurrency(currentBalance.value),
+    amount: formatSummary(currentBalance.value),
     description: 'Balance acumulado',
     icon: '💰',
     variant: 'primary' as const,
   },
   {
     title: 'INGRESOS DEL MES',
-    amount: formatCurrency(monthlyIncome.value),
+    amount: formatSummary(monthlyIncome.value),
     description: 'Ingresos registrados este mes',
     icon: '📈',
     variant: 'success' as const,
   },
   {
     title: 'GASTOS DEL MES',
-    amount: formatCurrency(monthlyExpenses.value),
+    amount: formatSummary(monthlyExpenses.value),
     description: 'Gastos registrados este mes',
     icon: '📉',
     variant: 'danger' as const,
   },
   {
     title: 'AHORRO DEL MES',
-    amount: formatCurrency(monthlySavings.value),
+    amount: formatSummary(monthlySavings.value),
     description: 'Ingresos menos gastos',
     icon: '🐷',
     variant: 'info' as const,
@@ -240,6 +266,11 @@ const summaryCards = computed(() => [
       </div>
     </section>
 
+    <!-- Aviso si no se han podido cargar los movimientos. -->
+    <p v-if="transactionError" role="alert">
+      No se pudieron cargar los movimientos. Recarga la página para volver a intentarlo.
+    </p>
+
     <!-- Indicadores financieros principales -->
     <section class="summary-grid">
 
@@ -257,7 +288,7 @@ const summaryCards = computed(() => [
 
         <!-- Mensaje cuando todavía no existen movimientos. -->
         <p v-if="latestTransactions.length === 0" class="empty-movements">
-          Todavía no has registrado ningún movimiento.
+          {{ transactionsLoaded ? 'Todavía no has registrado ningún movimiento.' : transactionError ? 'No se pudieron cargar los movimientos.' : 'Cargando movimientos...' }}
         </p>
 
         <!-- Lista de los cinco movimientos más recientes. -->
@@ -293,7 +324,7 @@ const summaryCards = computed(() => [
 
         <!-- Mensaje cuando todavía no hay presupuestos. -->
         <p v-if="budgets.length === 0" class="empty-movements">
-          No tienes presupuestos para este mes.
+          {{ budgetError ? 'No se pudieron cargar los presupuestos.' : 'No tienes presupuestos para este mes.' }}
         </p>
 
         <!-- Mostramos los presupuestos disponibles. -->
@@ -342,7 +373,7 @@ const summaryCards = computed(() => [
 
         <!-- Mensaje cuando todavía no hay gastos. -->
         <p v-if="expensesByCategory.length === 0" class="empty-movements">
-          Todavía no tienes gastos registrados este mes.
+          {{ transactionsLoaded ? 'Todavía no tienes gastos registrados este mes.' : transactionError ? 'No se pudieron cargar los gastos.' : 'Cargando gastos...' }}
         </p>
 
         <!-- Mostramos una barra por cada categoría. -->

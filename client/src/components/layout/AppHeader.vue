@@ -85,6 +85,9 @@ async function handleLogin(): Promise<void> {
 function handleLogout(): void {
   logout()
 }
+
+// Permitimos abrir el inicio de sesión desde el layout.
+defineExpose({ openLogin })
 </script>
 
 <template>
@@ -116,7 +119,7 @@ function handleLogout(): void {
         <div class="user-avatar">D</div>
 
         <div class="user-info">
-          <span>{{ isAdmin ? 'Administrador' : 'Modo lectura' }}</span>
+          <span>{{ isAdmin ? 'Administrador' : 'Sesión cerrada' }}</span>
 
           <!-- Botón para iniciar sesión -->
           <button v-if="!isAdmin" class="auth-button login-button" type="button" @click="openLogin">

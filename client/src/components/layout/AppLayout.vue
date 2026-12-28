@@ -5,6 +5,15 @@ import { ref } from 'vue'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
 
+// Importamos el estado de la sesión.
+import { useAuth } from '@/composables/useAuth'
+
+// Las páginas solo se muestran con la sesión iniciada.
+const { isAdmin } = useAuth()
+
+// Accedemos a la cabecera para abrir su ventana de inicio de sesión.
+const header = ref<InstanceType<typeof AppHeader> | null>(null)
+
 // Comprobamos si el menú móvil está abierto.
 const isMobileMenuOpen = ref(false)
 
@@ -40,11 +49,20 @@ function closeMobileMenu(): void {
     <div class="main-content">
 
       <!-- Cabecera superior -->
-      <AppHeader @toggle-menu="toggleMobileMenu" />
+      <AppHeader ref="header" @toggle-menu="toggleMobileMenu" />
 
       <!-- Aquí se muestran las diferentes páginas -->
       <main class="page-content">
-        <RouterView />
+        <RouterView v-if="isAdmin" />
+
+        <!-- Aviso cuando no hay sesión o ha caducado -->
+        <section v-else class="locked-panel">
+          <h2>Inicia sesión para ver tus finanzas</h2>
+          <p>Tus datos solo están disponibles con la sesión iniciada.</p>
+          <button type="button" class="locked-button" @click="header?.openLogin()">
+            Iniciar sesión
+          </button>
+        </section>
       </main>
 
     </div>
@@ -125,6 +143,31 @@ body {
 .page-content {
   padding: 0;
   min-height: calc(100vh - 90px);
+}
+
+/* Aviso que se muestra sin sesión iniciada */
+.locked-panel {
+  padding: 80px 24px;
+  text-align: center;
+}
+
+.locked-panel p {
+  color: var(--color-text-secondary);
+}
+
+.locked-button {
+  margin-top: 12px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  background-color: #16a36a;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.locked-button:hover {
+  background-color: #128456;
 }
 
 /* Fondo oscuro detrás del menú móvil */

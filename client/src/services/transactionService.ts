@@ -1,3 +1,6 @@
+// Importamos el cliente común de la API.
+import { apiRequest } from '@/services/apiClient'
+
 // Definimos los tipos de transacción permitidos.
 export type TransactionType = 'income' | 'expense'
 
@@ -24,40 +27,20 @@ export interface TransactionData {
     transaction_date: string
 }
 
-// Obtenemos la dirección del backend desde las variables de entorno.
-// Si no está definida, utilizamos la dirección local por defecto.
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
-
-// Obtenemos el token de admin guardado en la sesión.
-function getAuthHeaders(): HeadersInit {
-    const token = sessionStorage.getItem('finance_admin_token')
-
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-    }
-}
-
 // Consultamos todas las transacciones.
 export async function getTransactions(): Promise<Transaction[]> {
-    const response = await fetch(`${API_URL}/transactions`)
-
-    if (!response.ok) {
-        throw new Error('No se pudieron obtener las transacciones.')
-    }
-
-    const data = await response.json()
-    // Mostramos la respuesta completa del servidor.
-    console.log('Respuesta completa del backend:', JSON.stringify(data, null, 2))
+    const data = await apiRequest<{ transaction: Transaction[] }>(
+        '/transactions',
+        'No se pudieron obtener las transacciones.'
+    )
 
     // Comprobamos que la respuesta contiene un array de transacciones.
-    if (!Array.isArray(data.transaction)) {
-        console.error('Respuesta inesperada de la API:', data)
+    if (!Array.isArray(data?.transaction)) {
         throw new Error('La API no ha devuelto una lista de transacciones válida.')
     }
 
     // Convertimos los importes a números para evitar errores en los cálculos.
-    return data.transaction.map((transaction: Transaction) => ({
+    return data.transaction.map((transaction) => ({
         ...transaction,
         amount: Number(transaction.amount)
     }))
@@ -65,18 +48,11 @@ export async function getTransactions(): Promise<Transaction[]> {
 
 // Creamos una nueva transacción.
 export async function createTransaction(data: TransactionData): Promise<Transaction> {
-    const response = await fetch(`${API_URL}/transactions`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(data),
-    })
-
-    if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.message || 'No se pudo crear la transacción.')
-    }
-
-    const result = await response.json()
+    const result = await apiRequest<{ transaction: Transaction }>(
+        '/transactions',
+        'No se pudo crear la transacción.',
+        { method: 'POST', body: data }
+    )
 
     return result.transaction
 }
@@ -86,30 +62,18 @@ export async function updateTransaction(
     id: number,
     data: TransactionData,
 ): Promise<Transaction> {
-    const response = await fetch(`${API_URL}/transactions/${id}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(data),
-    })
-
-    if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.message || 'No se pudo actualizar la transacción.')
-    }
-
-    const result = await response.json()
+    const result = await apiRequest<{ transaction: Transaction }>(
+        `/transactions/${id}`,
+        'No se pudo actualizar la transacción.',
+        { method: 'PUT', body: data }
+    )
 
     return result.transaction
 }
 
-// Eliminamos una trnsacción.
+// Eliminamos una transacción.
 export async function deleteTransaction(id: number): Promise<void> {
-    const response = await fetch(`${API_URL}/transactions/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
+    await apiRequest(`/transactions/${id}`, 'No se pudo eliminar la transacción.', {
+        method: 'DELETE'
     })
-
-    if (!response.ok) {
-        throw new Error('No se pudo eliminar la transacción.')
-    }
 }

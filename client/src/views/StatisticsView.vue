@@ -10,11 +10,14 @@ import {
 // Importamos el componente de notificaciones personalizadas.
 import ToastMessage from '@/components/common/ToastMessage.vue'
 
+// Importamos la función que obtiene el mes actual.
+import { getCurrentMonth } from '@/utils/date'
+
 // Guardamos todas las transacciones recibidas desde la API.
 const transactions = ref<Transaction[]>([])
 
 // Controlamos el mes que queremos consultar.
-const selectedMonth = ref(new Date().toISOString().slice(0, 7))
+const selectedMonth = ref(getCurrentMonth())
 
 // Indicamos si estamos cargando los datos.
 const loading = ref(false)

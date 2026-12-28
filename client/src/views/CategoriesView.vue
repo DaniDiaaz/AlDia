@@ -96,7 +96,12 @@ const incomeCategories = computed(() =>
 watch(
   () => form.value.type,
   () => {
-    form.value.parent_id = null
+    // Al editar, la categoría principal cargada ya es del mismo tipo y debemos conservarla.
+    const isValidParent = availableParents.value.some(
+      (parent) => Number(parent.id) === Number(form.value.parent_id),
+    )
+
+    if (!isValidParent) form.value.parent_id = null
   },
 )
 
@@ -362,11 +367,11 @@ onMounted(loadCategories)
                   <span class="subcategory-color" :style="{ backgroundColor: child.color }"></span>
                   <span>{{ child.name }}</span>
                   <!-- Botón para editar esta subcategoría. -->
-                  <button v-if="isAdmin" type="button" class="edit-category-button" @click="startEdit(category)">
+                  <button v-if="isAdmin" type="button" class="edit-category-button" @click="startEdit(child)">
                     Editar
                   </button>
                   <!-- Eliminamos la categoría seleccionada. -->
-                  <button v-if="isAdmin" class="delete-category-button" type="button" @click="removeCategory(category)">
+                  <button v-if="isAdmin" class="delete-category-button" type="button" @click="removeCategory(child)">
                     Eliminar
                   </button>
                 </div>
@@ -416,11 +421,11 @@ onMounted(loadCategories)
                   <span class="subcategory-color" :style="{ backgroundColor: child.color }"></span>
                   <span>{{ child.name }}</span>
                   <!-- Botón para editar esta subcategoría. -->
-                  <button v-if="isAdmin" type="button" class="edit-category-button" @click="startEdit(category)">
+                  <button v-if="isAdmin" type="button" class="edit-category-button" @click="startEdit(child)">
                     Editar
                   </button>
                   <!-- Eliminamos la categoría seleccionada. -->
-                  <button v-if="isAdmin" class="delete-category-button" type="button" @click="removeCategory(category)">
+                  <button v-if="isAdmin" class="delete-category-button" type="button" @click="removeCategory(child)">
                     Eliminar
                   </button>
                 </div>

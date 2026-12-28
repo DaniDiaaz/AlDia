@@ -14,8 +14,8 @@ export const pool = new Pool(
         // En producción utilizamos la URL proporcionada por Neon.
         connectionString: process.env.DATABASE_URL,
 
-        // Activamos SSL cuando utilizamos una conexión de Neon.
-        ssl: { rejectUnauthorized: false },
+        // Activamos SSL y comprobamos el certificado de Neon.
+        ssl: { rejectUnauthorized: true },
 
         // Número máximo de conexiones simultáneas.
         max: 5,

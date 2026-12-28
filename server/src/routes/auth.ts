@@ -4,19 +4,22 @@ import { Router } from 'express'
 // Importamos bcrypt para comparar contraseñas.
 import bcrypt from 'bcryptjs'
 
-// Importamos jsonwebtoken para generar tokens.
-import jwt from 'jsonwebtoken'
+// Importamos la función que genera los tokens.
+import { createAdminToken } from '../config/tokens.js'
 
 // Importamos el pool de conexiones con Postgre.
 import { pool } from '../config/database.js'
 
 import requireAdmin from '../middleware/requireAdmin.js'
 
+// Importamos el límite de intentos de inicio de sesión.
+import loginLimiter, { clearLoginAttempts } from '../middleware/loginLimiter.js'
+
 // Creamos el router de autenticación.
 const router = Router()
 
 // Inciamos sesión como admin.
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
     try {
         // Obtenemos la contraseña enviada desde el frontend.
         const { password } = req.body
@@ -88,12 +91,11 @@ router.post('/login', async (req, res) => {
             return
         }
 
-        // Generamos un token de admin con una duración de 8 horas.
-        const token = jwt.sign(
-            { role: 'admin' },
-            jwtSecret,
-            { expiresIn: '8h' }
-        )
+        // El acceso es correcto, así que reiniciamos los intentos.
+        clearLoginAttempts(req.ip)
+
+        // Generamos un token de admin.
+        const token = createAdminToken(jwtSecret, passwordHash)
 
         // Devolvemos el token al frontend.
         res.json({
@@ -139,6 +141,15 @@ router.post('/change-password', requireAdmin, async (req, res) => {
             })
         }
 
+        const jwtSecret = process.env.JWT_SECRET
+
+        if (!jwtSecret) {
+            return res.status(500).json({
+                status: 'error',
+                message: 'La configuración de autenticación no está completa.'
+            })
+        }
+
         // Obtenemos el hash actual almacenado en Neon.
         const credentialResult = await pool.query(
             'SELECT password_hash FROM admin_credentials WHERE id = 1'
@@ -158,7 +169,8 @@ router.post('/change-password', requireAdmin, async (req, res) => {
         )
 
         if (!passwordIsValid) {
-            return res.status(401).json({
+            // Usamos 400 porque la sesión sigue siendo válida.
+            return res.status(400).json({
                 status: 'error',
                 message: 'La contraseña actual no es correcta.'
             })
@@ -179,9 +191,11 @@ router.post('/change-password', requireAdmin, async (req, res) => {
             [newPasswordHash]
         )
 
+        // Las sesiones anteriores quedan anuladas, así que devolvemos un token nuevo.
         res.json({
             status: 'ok',
-            message: 'La contraseña se ha cambiado correctamente.'
+            message: 'La contraseña se ha cambiado correctamente.',
+            token: createAdminToken(jwtSecret, newPasswordHash)
         })
     } catch (error) {
         console.error('Error al cambiar la contraseña:', error)

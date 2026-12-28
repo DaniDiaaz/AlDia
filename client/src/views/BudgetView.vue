@@ -23,6 +23,9 @@ import ToastMessage from '@/components/common/ToastMessage.vue'
 // Importamos el estado de autenticación del usuario.
 import { useAuth } from '@/composables/useAuth'
 
+// Importamos la función que obtiene el mes actual.
+import { getCurrentMonth } from '@/utils/date'
+
 // Comprobamos si el usuario ha iniciado sesión como administrador.
 const { isAdmin } = useAuth()
 
@@ -31,7 +34,7 @@ const categories = ref<Category[]>([])
 const budgets = ref<Budget[]>([])
 
 // Controlamos el mes seleccionado.
-const selectedMonth = ref(new Date().toISOString().substring(0, 7))
+const selectedMonth = ref(getCurrentMonth())
 
 // Indicamos si la información está cargando.
 const loading = ref(false)
@@ -84,10 +87,22 @@ const expenseCategories = computed(() =>
     categories.value.filter(category => category.type === 'expense')
 )
 
-// Calculamos el total de los presupuestos del mes.
-const totalBudget = computed(() =>
-    budgets.value.reduce((total, budget) => total + budget.monthly_limit, 0)
-)
+// Calculamos el total de los presupuestos del mes. Si una categoría principal tiene presupuesto,
+// ya incluye el de sus subcategorías, así que no lo sumamos dos veces.
+const totalBudget = computed(() => {
+    const budgetedIds = new Set(budgets.value.map(budget => Number(budget.category_id)))
+
+    return budgets.value.reduce((total, budget) => {
+        const category = categories.value.find(
+            item => Number(item.id) === Number(budget.category_id)
+        )
+        const parentId = category?.parent_id
+
+        if (parentId && budgetedIds.has(Number(parentId))) return total
+
+        return total + budget.monthly_limit
+    }, 0)
+})
 
 // Formateamos las cantidades como euros.
 function formatCurrency(amount: number): string {

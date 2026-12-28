@@ -20,7 +20,7 @@ function applyTheme(): void {
     // Conservamos la preferencia para futuras visitas.
     localStorage.setItem(
         THEME_STORAGE_KEY,
-        isDark.value ? 'dark' : 'ligth',
+        isDark.value ? 'dark' : 'light',
     )
 }
 

@@ -4,9 +4,6 @@ import { Router } from "express"
 // Importamos el pool de conexiones con Postgre.
 import { pool } from "../config/database.js"
 
-// Importamos el middleware que comprueba los permisos de admin.
-import requireAdmin from "../middleware/requireAdmin.js"
-
 // Creamos el router de categorías.
 const router = Router()
 
@@ -51,7 +48,7 @@ router.get('/', async (_req, res) => {
 })
 
 // Creamos una categoría o una subcategoría nueva.
-router.post('/',requireAdmin, async (req, res) => {
+router.post('/', async (req, res) => {
     try {
         // Recuperamos los datos enviados desde el frontend.
         const { name, type, color, icon, parent_id } = req.body
@@ -116,7 +113,7 @@ router.post('/',requireAdmin, async (req, res) => {
             if (parentResult.rows.length === 0) {
                 res.status(400).json({
                     status: 'error',
-                    message: 'La categoría principal ya existe.'
+                    message: 'La categoría principal no existe.'
                 })
                 return
             }
@@ -188,7 +185,7 @@ router.post('/',requireAdmin, async (req, res) => {
 })
 
 // Actualizamos una categoría existente.
-router.put('/:id',requireAdmin, async (req, res) => {
+router.put('/:id', async (req, res) => {
     try {
         // Recuperamos el identificador y los datos enviados desde el frontend.
         const id = Number(req.params.id)
@@ -296,6 +293,25 @@ router.put('/:id',requireAdmin, async (req, res) => {
             return
         }
 
+        // No permitimos cambiar el tipo si ya se utiliza, porque sus transacciones y presupuestos
+        // quedarían asociados a una categoría del tipo contrario.
+        if (type !== currentCategory.type) {
+            const usageResult = await pool.query(
+                `SELECT
+                    EXISTS (SELECT 1 FROM public.transactions WHERE category_id = $1)
+                    OR EXISTS (SELECT 1 FROM public.budgets WHERE category_id = $1) AS in_use`,
+                [id],
+            )
+
+            if (usageResult.rows[0].in_use) {
+                res.status(409).json({
+                    status: 'error',
+                    message: 'No puedes cambiar el tipo porque tiene transacciones o presupuestos asociados.',
+                })
+                return
+            }
+        }
+
         // Si se selecciona una categoría principal, comprobamos que exista, sea del mismo
         // tipo y no sea a su vez una subcategoría.
         if (parentId !== null) {
@@ -318,8 +334,8 @@ router.put('/:id',requireAdmin, async (req, res) => {
 
             if (parent.type !== type || parent.parent_id !== null) {
                 res.status(400).json({
-                    status: '400',
-                    message: 'La categoría principal no es válida para este equipo.',
+                    status: 'error',
+                    message: 'La categoría principal no es válida para este tipo.',
                 })
                 return
             }
@@ -384,7 +400,7 @@ router.put('/:id',requireAdmin, async (req, res) => {
 })
 
 // Eliminamos una categoría existente.
-router.delete('/:id',requireAdmin, async (req, res) => {
+router.delete('/:id', async (req, res) => {
     try {
         // Recuperamos y validamos el identificador de la categoría.
         const id = Number(req.params.id)
@@ -442,7 +458,24 @@ router.delete('/:id',requireAdmin, async (req, res) => {
         if (transactionResult.rows.length > 0) {
             res.status(409).json({
                 status: 'error',
-                message: 'No puedes elminar esta categoría porque tiene transacciones asociadas.',
+                message: 'No puedes eliminar esta categoría porque tiene transacciones asociadas.',
+            })
+            return
+        }
+
+        // Comprobamos si existen presupuestos asociados para no perderlos.
+        const budgetResult = await pool.query(
+            `SELECT id
+             FROM public.budgets
+             WHERE category_id = $1
+             LIMIT 1`,
+            [id],
+        )
+
+        if (budgetResult.rows.length > 0) {
+            res.status(409).json({
+                status: 'error',
+                message: 'No puedes eliminar esta categoría porque tiene presupuestos asociados.',
             })
             return
         }

@@ -4,9 +4,6 @@ import { Router } from "express";
 // Importamos el pool de conexiones con Postgre.
 import { pool } from "../config/database.js";
 
-// Importamos el middleware que comprueba los permisos de administrador.
-import requireAdmin from '../middleware/requireAdmin.js'
-
 // Creamos el router de transacciones.
 const router = Router()
 
@@ -55,7 +52,7 @@ router.get('/', async (_req, res) => {
 });
 
 // Creamos una nueva transacción.
-router.post('/',requireAdmin, async (req, res) => {
+router.post('/', async (req, res) => {
     try {
         // Recogemos los datos enviados desde el frontend.
         const { type, description, amount, category_id, transaction_date} = req.body
@@ -174,7 +171,7 @@ router.post('/',requireAdmin, async (req, res) => {
 })
 
 // Actualizamos una transacción existente.
-router.put('/:id',requireAdmin, async (req, res) => {
+router.put('/:id', async (req, res) => {
     try {
         // Obtenemos el ID de la transacción de la URL.
         const id = Number(req.params.id)
@@ -309,7 +306,7 @@ router.put('/:id',requireAdmin, async (req, res) => {
 });
 
 // Eliminamos una transacción existente.
-router.delete('/:id',requireAdmin, async (req, res) => {
+router.delete('/:id', async (req, res) => {
     try {
         // Obtenemos el ID de la transacción de la URL.
         const id = Number(req.params.id)

@@ -1,3 +1,6 @@
+// Importamos el cliente común de la API.
+import { apiRequest } from '@/services/apiClient'
+
 // Definimos la estructura de una categoría recibida desde Postgre.
 export interface Category {
     id: number
@@ -39,32 +42,12 @@ interface UpdateCategoryResponse {
     category: Category
 }
 
-// Obtenemos la dirección del backend desde las variables de entorno.
-// Si no está definida, utilizamos la dirección local por defecto.
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
-
-// Obtenemos las cabeceras necesarias para las operaciones de admin.
-function getAuthHeaders(): HeadersInit {
-    const token = sessionStorage.getItem('finance_admin_token')
-
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-    }
-}
-
 // Obtenemos todas las categorías creadas en Postgre.
 export async function getCategories(): Promise<Category[]> {
-    // Realizamos la petición al backend.
-    const response = await fetch(`${API_URL}/categories`)
-
-    // Comprobamos si la petición ha devuelto un error.
-    if (!response.ok) {
-        throw new Error('No se pudieron obtener las categorías.')
-    }
-
-    // Convertimos la respuesta JSON al formato esperado.
-    const data: CategoriesResponse = await response.json()
+    const data = await apiRequest<CategoriesResponse>(
+        '/categories',
+        'No se pudieron obtener las categorías.'
+    )
 
     // Devolvemos la lista de categorías.
     return data.categories
@@ -74,21 +57,11 @@ export async function getCategories(): Promise<Category[]> {
 export async function createCategory(
     category: CreateCategoryData,
 ): Promise<Category> {
-    // Enviamos los datos de la nueva categoría al backend.
-    const response = await fetch(`${API_URL}/categories`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(category)
-    })
-
-    // Si el backend devuelve un error, recuperamos su mensaje.
-    if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.message || 'No se pudo crear la categoría.')
-    }
-
-    // Convertimos la respuesta JSON al formato que devuelve el backend.
-    const result = (await response.json()) as CreateCategoryResponse
+    const result = await apiRequest<CreateCategoryResponse>(
+        '/categories',
+        'No se pudo crear la categoría.',
+        { method: 'POST', body: category }
+    )
 
     // Devolvemos la categoría recién creada.
     return result.category
@@ -99,33 +72,19 @@ export async function updateCategory(
     id: number,
     category: CreateCategoryData,
 ): Promise<Category> {
-    const response = await fetch(`${API_URL}/categories/${id}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(category),
-    })
-
-    // Si la API devuelve un error, mostramos el mensaje recibido.
-    if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.message || 'No se pudo actualizar la categoría.')
-    }
+    const result = await apiRequest<UpdateCategoryResponse>(
+        `/categories/${id}`,
+        'No se pudo actualizar la categoría.',
+        { method: 'PUT', body: category }
+    )
 
     // Devolvemos la categoría actualizada.
-    const result = (await response.json()) as UpdateCategoryResponse
     return result.category
 }
 
 // Eliminamos una categoría a través de nuestra API.
 export async function deleteCategory(id: number): Promise<void> {
-    const response = await fetch(`${API_URL}/categories/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
+    await apiRequest(`/categories/${id}`, 'No se pudo eliminar la categoría.', {
+        method: 'DELETE'
     })
-
-    // Si la API devuelve un error, mostramos un mensaje.
-    if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.message || 'No se pudo eliminar la categoría.')
-    }
 }

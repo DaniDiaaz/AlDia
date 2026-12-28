@@ -16,7 +16,7 @@ El proyecto está desarrollado con Vue 3, TypeScript, Node.js, Express y Postgre
 - **Presupuestos:** establece límites mensuales por categoría y consulta el gasto realizado.
 - **Estadísticas:** visualiza información sobre la actividad financiera.
 - **Autenticación:** acceso de administrador mediante contraseña.
-- **Modo visitante:** permite consultar la información sin modificarla.
+- **Datos privados:** es necesario iniciar sesión tanto para consultar como para modificar la información.
 - **Configuración:** personaliza la apariencia y gestiona la contraseña de administrador.
 - **Diseño responsive:** interfaz adaptada a ordenadores, tablets y dispositivos móviles.
 - **Tema claro y oscuro:** posibilidad de cambiar la apariencia de la aplicación.
@@ -153,13 +153,14 @@ Principales grupos de rutas:
 | Transacciones | `/api/transactions` |
 | Presupuestos | `/api/budgets` |
 
-Las operaciones que modifican información requieren autenticación de administrador.
+Todas las rutas de categorías, transacciones y presupuestos requieren autenticación de administrador, también para consultar.
 
 ## Seguridad
 
 - Las contraseñas se almacenan mediante hashes bcrypt.
 - La autenticación utiliza tokens JWT.
-- Las operaciones de modificación están protegidas mediante middleware.
+- Todas las rutas de datos están protegidas mediante middleware.
+- Los intentos de inicio de sesión están limitados.
 - Las credenciales y variables sensibles se mantienen fuera del repositorio mediante archivos `.env`.
 
 **Importante:** no publiques nunca contraseñas, hashes, tokens ni cadenas de conexión reales.

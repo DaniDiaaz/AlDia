@@ -22,8 +22,16 @@ import budgetRouter from './routes/budgets.js'
 // Importamos las rutas de autenticación.
 import authRouter from './routes/auth.js'
 
+// Importamos el middleware que exige haber iniciado sesión.
+import requireAdmin from './middleware/requireAdmin.js'
+
 // Creamos la aplicación Express.
 const app = express()
+
+// En Render las peticiones llegan a través de un proxy. Esto permite conocer la IP de origen.
+if (process.env.RENDER) {
+    app.set('trust proxy', 1)
+}
 
 // Definimos el puerto del backend. Si no existe PORT en el archivo .env, utilizamos el 4000.
 const PORT = process.env.PORT || 4000
@@ -34,14 +42,15 @@ app.use(cors())
 // Permitimos recibir y procesar datos en formato JSON.
 app.use(express.json())
 
+// Las rutas de datos requieren sesión, tanto para consultar como para modificar.
 // Registramos las rutas de categorías.
-app.use('/api/categories', categoriesRouter)
+app.use('/api/categories', requireAdmin, categoriesRouter)
 
 // Registramos las rutas de transacciones.
-app.use('/api/transactions', transactionRouter)
+app.use('/api/transactions', requireAdmin, transactionRouter)
 
 // Registramos las rutas de presupuestos.
-app.use('/api/budgets', budgetRouter)
+app.use('/api/budgets', requireAdmin, budgetRouter)
 
 // Registramos las rutas de autenticación.
 app.use('/api/auth', authRouter)
@@ -64,7 +73,6 @@ app.get('/api/health/db', async (_req, res) => {
         res.json({
             status: 'ok',
             message: 'Conexión con PostgreSQL correcta.',
-            database: process.env.DB_NAME,
             serverTime: result.rows[0].current_time,
         })
     } catch (error) {

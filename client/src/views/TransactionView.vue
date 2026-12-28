@@ -40,6 +40,13 @@ const categories = ref<Category[]>([])
 const loadingCategories = ref(false)
 const categoryError = ref('')
 
+// Controlamos la carga y los posibles errores de las transacciones.
+const loadingTransactions = ref(false)
+const transactionError = ref('')
+
+// Indicamos si estamos guardando para evitar movimientos duplicados.
+const saving = ref(false)
+
 // Controlamos la visibilidad de la ventana de confirmación.
 const showDeleteDialog = ref(false)
 
@@ -157,9 +164,10 @@ async function loadCategories(): Promise<void> {
     // Obtenemos las categorías reales de Postgre.
     categories.value = await getCategories()
 
-    // Seleccionamos la primera categoría disponible por defecto.
-    form.value.categoryId =
-      selectableCategories.value[0]?.id ?? null
+    // Seleccionamos la primera categoría por defecto, salvo que ya estemos editando.
+    if (editingTransactionId.value === null) {
+      form.value.categoryId = selectableCategories.value[0]?.id ?? null
+    }
   } catch (error) {
     // Guardamos un mensaje si falla la comunicación con el backend.
     console.error('Error al cargar las categorías', error)
@@ -172,12 +180,17 @@ async function loadCategories(): Promise<void> {
 
 // Consultamos las transacciones almacenadas en Postgre.
 async function loadTransactions(): Promise<void> {
+  loadingTransactions.value = true
+  transactionError.value = ''
+
   try {
     // Recuperamos los movimientos desde nuestra API.
     transactions.value = await getTransactions()
   } catch (error) {
-    // Mostramos el error en la consola para facilitar su diagnóstico.
     console.error('Error al cargar las transacciones:', error)
+    transactionError.value = 'No se pudieron cargar los movimientos. Los datos mostrados pueden no estar actualizados.'
+  } finally {
+    loadingTransactions.value = false
   }
 }
 
@@ -185,6 +198,13 @@ async function loadTransactions(): Promise<void> {
 watch(
   () => form.value.type,
   () => {
+    // Al editar, la categoría cargada ya corresponde al tipo y debemos conservarla.
+    const isValidCategory = availableCategories.value.some(
+      (category) => Number(category.id) === Number(form.value.categoryId),
+    )
+
+    if (isValidCategory) return
+
     form.value.categoryId =
       selectableCategories.value[0]?.id ?? null
   },
@@ -236,9 +256,8 @@ function cancelEditTransaction() {
 
 // Guardamos una transacción nueva o actualizamos una existente.
 async function addTransaction(): Promise<void> {
-  if (!isAdmin.value) return
+  if (!isAdmin.value || saving.value) return
 
-  console.log('Se ha ejecutado addTransaction')
   // Validamos los campos obligatorios.
   if (
     !form.value.description.trim() ||
@@ -257,6 +276,8 @@ async function addTransaction(): Promise<void> {
     category_id: form.value.categoryId,
     transaction_date: form.value.date,
   }
+
+  saving.value = true
 
   try {
     // Comprobamos si estamos editando o creando una transacción.
@@ -292,6 +313,8 @@ async function addTransaction(): Promise<void> {
       error instanceof Error ? error.message : 'No se pudo guardar la transacción.',
       'error',
     )
+  } finally {
+    saving.value = false
   }
 }
 
@@ -350,7 +373,7 @@ async function confirmDeleteTransaction() {
     <section class="balance-panel">
       <div>
         <span>Balance de los movimientos registrados</span>
-        <h3>{{ formatCurrency(balance) }}</h3>
+        <h3>{{ transactions.length === 0 && (loadingTransactions || transactionError) ? '—' : formatCurrency(balance) }}</h3>
       </div>
       <span class="balance-icon">💰</span>
     </section>
@@ -443,8 +466,8 @@ async function confirmDeleteTransaction() {
         </div>
 
         <!-- El texto cambia dependiendo de si creamos o editamos. -->
-        <button class="submit-button" type="submit">
-          {{ editingTransactionId !== null ? 'Guardar cambios' : '+ Añadir movimiento' }}
+        <button class="submit-button" type="submit" :disabled="saving">
+          {{ saving ? 'Guardando...' : editingTransactionId !== null ? 'Guardar cambios' : '+ Añadir movimiento' }}
         </button>
 
         <!-- Mostramos cancelar únicamente cuando estamos editando. -->
@@ -459,8 +482,16 @@ async function confirmDeleteTransaction() {
     <section class="transactions-panel">
       <h3>Historial de movimientos</h3>
 
+      <!-- Mensaje de error si no se han podido cargar los movimientos. -->
+      <p v-if="transactionError" class="category-error" role="alert">
+        {{ transactionError }}
+        <button class="edit-button" type="button" @click="loadTransactions">Reintentar</button>
+      </p>
+
+      <p v-if="loadingTransactions && transactions.length === 0">Cargando movimientos...</p>
+
       <!-- Mensaje cuando todavía no existen movimientos -->
-      <div v-if="transactions.length === 0" class="empty-state">
+      <div v-else-if="transactions.length === 0 && !transactionError" class="empty-state">
         <span>📋</span>
         <p>Todavía no tienes movimientos registrados.</p>
         <small v-if="isAdmin">
@@ -472,7 +503,7 @@ async function confirmDeleteTransaction() {
       </div>
 
       <!-- Tabla que aparece cuando existen movimientos -->
-      <div v-else class="table-container">
+      <div v-else-if="transactions.length > 0" class="table-container">
         <table>
           <thead>
             <tr>

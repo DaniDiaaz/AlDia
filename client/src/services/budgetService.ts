@@ -1,16 +1,5 @@
-// Obtenemos la dirección del backend desde las variables de entorno.
-// Si no está definida, utilizamos la dirección local por defecto.
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
-
-// Obtenemos las cebeceras necesarias para las operaciones de admin.
-function getAuthHeaders(): HeadersInit {
-    const token = sessionStorage.getItem('finance_admin_token')
-
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-    }
-}
+// Importamos el cliente común de la API.
+import { apiRequest } from '@/services/apiClient'
 
 // Estructura de un presupuesto recibido desdel el backend.
 export interface Budget {
@@ -38,21 +27,18 @@ export interface BudgetData {
 
 // Obtener todos los presupuestos de un mes concreto.
 export async function getBudgets(month: string): Promise<Budget[]> {
-    const response = await fetch(`${API_URL}/budgets?month=${month}`)
-
-    if (!response.ok) {
-        throw new Error('Error al obtener los presupuestos')
-    }
-
-    const data = await response.json()
+    const data = await apiRequest<{ budgets: Budget[] }>(
+        `/budgets?month=${encodeURIComponent(month)}`,
+        'Error al obtener los presupuestos.'
+    )
 
     // Comprobamos que la respuesta contiene un array de presupuestos.
-    if (!Array.isArray(data.budgets)) {
-        throw new Error('La repuesta de presupuestos no es válida.')
+    if (!Array.isArray(data?.budgets)) {
+        throw new Error('La respuesta de presupuestos no es válida.')
     }
 
     // Convertimos los importes recibidos de Postgre a números.
-    return data.budgets.map((budget: Budget) => ({
+    return data.budgets.map((budget) => ({
         ...budget,
         monthly_limit: Number(budget.monthly_limit),
         spent: Number(budget.spent),
@@ -63,15 +49,10 @@ export async function getBudgets(month: string): Promise<Budget[]> {
 
 // Crear un nuevo presupuesto.
 export async function createBudget(budget: BudgetData): Promise<void> {
-    const response = await fetch(`${API_URL}/budgets`, {
+    await apiRequest('/budgets', 'Error al crear el presupuesto.', {
         method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(budget)
+        body: budget
     })
-
-    if (!response.ok) {
-        throw new Error('Error al crear el presupuesto.')
-    }
 }
 
 // Modificar el límite mensual de un presupuesto.
@@ -79,25 +60,15 @@ export async function updateBudget(
     id: number,
     monthly_limit: number
 ): Promise<void> {
-    const response = await fetch(`${API_URL}/budgets/${id}`, {
+    await apiRequest(`/budgets/${id}`, 'Error al actualizar el presupuesto.', {
         method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ monthly_limit })
+        body: { monthly_limit }
     })
-
-    if (!response.ok) {
-        throw new Error('Error al actualizar el presupuesto.')
-    }
 }
 
 // Eliminar un presupuesto.
 export async function deleteBudget(id: number): Promise<void> {
-    const response = await fetch(`${API_URL}/budgets/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
+    await apiRequest(`/budgets/${id}`, 'Error al eliminar el presupuesto.', {
+        method: 'DELETE'
     })
-
-    if (!response.ok) {
-        throw new Error('Error al eliminar el presupuesto.')
-    }
 }
