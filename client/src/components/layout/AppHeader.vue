@@ -123,12 +123,14 @@ defineExpose({ openLogin })
 
           <!-- Botón para iniciar sesión -->
           <button v-if="!isAdmin" class="auth-button login-button" type="button" @click="openLogin">
-            Iniciar sesión
+            <span class="auth-text-long">Iniciar sesión</span>
+            <span class="auth-text-short">Entrar</span>
           </button>
 
           <!-- Botón para cerrar sesión -->
           <button v-else class="auth-button logout-button" type="button" @click="handleLogout">
-            Cerrar sesión
+            <span class="auth-text-long">Cerrar sesión</span>
+            <span class="auth-text-short">Salir</span>
           </button>
         </div>
       </div>
@@ -279,6 +281,11 @@ defineExpose({ openLogin })
 
 .auth-button:hover {
   text-decoration: underline;
+}
+
+/* Texto abreviado, solo para móviles */
+.auth-text-short {
+  display: none;
 }
 
 /* Fondo de la ventana de inicio de sesión */
@@ -488,12 +495,44 @@ defineExpose({ openLogin })
     min-width: 44px;
   }
 
-  .user-info {
-    gap: 0;
+  /* El propio botón ya indica si la sesión está iniciada. */
+  .user-info > span {
+    display: none;
   }
 
   .auth-button {
+    padding: 0 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background-color: var(--color-surface);
+    font-size: 13px;
+    text-align: center;
     white-space: nowrap;
+  }
+
+  .auth-button:hover {
+    text-decoration: none;
+  }
+
+  .login-button {
+    border-color: #16a36a;
+    background-color: #16a36a;
+    color: white;
+  }
+
+  .logout-button {
+    color: var(--color-text);
+  }
+}
+
+/* En teléfonos abreviamos el texto para dejar sitio a la fecha. */
+@media (max-width: 480px) {
+  .auth-text-long {
+    display: none;
+  }
+
+  .auth-text-short {
+    display: inline;
   }
 }
 </style>
