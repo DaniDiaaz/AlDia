@@ -210,7 +210,7 @@ async function handleChangePassword(): Promise<void> {
           <div class="setting-icon">🔒</div>
           <div>
             <h3>Sesión de administrador</h3>
-            <p>Cierra tu sesión y vuelve al modo visitante.</p>
+            <p>Cierra tu sesión en este navegador.</p>
           </div>
         </div>
 

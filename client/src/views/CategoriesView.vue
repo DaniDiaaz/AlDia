@@ -800,4 +800,19 @@ onMounted(loadCategories)
   background-color: #dc2626;
   color: #ffffff;
 }
+
+/* En móviles estrechos colocamos los botones debajo del nombre para que no lo tapen. */
+@media (max-width: 380px) {
+  .category-main,
+  .subcategory-item {
+    flex-wrap: wrap;
+  }
+
+  .category-name,
+  .subcategory-item > span:last-of-type {
+    flex: 1 1 calc(100% - 30px);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
 </style>

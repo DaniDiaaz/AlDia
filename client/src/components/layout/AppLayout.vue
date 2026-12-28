@@ -185,4 +185,18 @@ body {
     background-color: rgb(0 0 0 / 45%);
   }
 }
+
+/* Controles cómodos para el dedo en móviles. Usamos #app para aplicarlo en todas las páginas. */
+@media (max-width: 768px) {
+  #app button {
+    min-height: 44px;
+  }
+
+  /* Safari en iPhone amplía la página al tocar campos con letra menor de 16px. */
+  #app input,
+  #app select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
 </style>

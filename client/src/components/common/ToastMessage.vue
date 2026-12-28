@@ -158,4 +158,10 @@ onBeforeUnmount(() => {
   transform: translateX(20px);
 }
 
+/* Tamaño táctil del botón de cerrar. */
+@media (max-width: 768px) {
+  .toast-close {
+    min-width: 44px;
+  }
+}
 </style>

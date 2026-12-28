@@ -474,4 +474,26 @@ defineExpose({ openLogin })
     font-size: 11px;
   }
 }
+
+/* Botones de la cabecera con tamaño táctil */
+@media (max-width: 768px) {
+  .theme-button,
+  .menu-toggle {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+
+  .close-button {
+    min-width: 44px;
+  }
+
+  .user-info {
+    gap: 0;
+  }
+
+  .auth-button {
+    white-space: nowrap;
+  }
+}
 </style>

@@ -796,4 +796,32 @@ const summaryCards = computed(() => [
   color: var(--color-text);
   font-size: 15px;
 }
+
+/* Evitamos que los importes y nombres largos ensanchen los paneles. */
+@media (max-width: 650px) {
+  .dashboard-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-panel {
+    min-width: 0;
+  }
+
+  .movement-description,
+  .movement-meta,
+  .dashboard-budget-category strong {
+    overflow-wrap: anywhere;
+  }
+
+  .expense-category-name strong {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 360px) {
+  .dashboard-panel {
+    padding: 18px;
+  }
+}
 </style>

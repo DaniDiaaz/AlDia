@@ -395,11 +395,11 @@ onMounted(() => {
                     <div class="bars-container">
 
                         <div class="evolution-bar bar-income" :style="{
-                            height: `${(month.income / maxMonthlyAmount) * 100}%`
+                            '--bar-size': `${(month.income / maxMonthlyAmount) * 100}%`
                         }" :title="`Ingresos: ${formatCurrency(month.income)}`"></div>
 
                         <div class="evolution-bar bar-expenses" :style="{
-                            height: `${(month.expenses / maxMonthlyAmount) * 100}%`
+                            '--bar-size': `${(month.expenses / maxMonthlyAmount) * 100}%`
                         }" :title="`Gastos: ${formatCurrency(month.expenses)}`"></div>
 
                     </div>
@@ -948,6 +948,7 @@ onMounted(() => {
 .evolution-bar {
     width: 24px;
     max-width: 35%;
+    height: var(--bar-size);
     min-height: 2px;
     border-radius: 5px 5px 0 0;
     transition: height 0.3s ease, opacity 0.2s ease;
@@ -1161,4 +1162,51 @@ onMounted(() => {
     }
 }
 
+/* En móviles, cada mes ocupa una fila con barras horizontales e importes legibles. */
+@media (max-width: 650px) {
+    .evolution-bars {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 18px;
+        min-height: 0;
+    }
+
+    .evolution-month {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr) auto;
+        gap: 10px;
+    }
+
+    .evolution-month-label {
+        order: -1;
+        margin-top: 0;
+        font-size: 13px;
+    }
+
+    .bars-container {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        height: auto;
+        margin-top: 0;
+        border-bottom: none;
+    }
+
+    .evolution-values {
+        order: 1;
+        align-items: flex-end;
+        gap: 2px;
+        min-height: 0;
+        font-size: 12px;
+        line-height: 16px;
+        white-space: nowrap;
+    }
+
+    .evolution-bar {
+        width: var(--bar-size);
+        max-width: 100%;
+        min-width: 2px;
+        height: 10px;
+        border-radius: 0 5px 5px 0;
+    }
+}
 </style>

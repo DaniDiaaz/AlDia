@@ -518,11 +518,11 @@ async function confirmDeleteTransaction() {
 
           <tbody>
             <tr v-for="transaction in transactions" :key="transaction.id">
-              <td>{{ transaction.description }}</td>
-              <td>{{ transaction.category_name }}</td>
-              <td>{{ formatDate(transaction.transaction_date) }}</td>
+              <td class="description-cell">{{ transaction.description }}</td>
+              <td class="category-cell">{{ transaction.category_name }}</td>
+              <td class="date-cell">{{ formatDate(transaction.transaction_date) }}</td>
 
-              <td>
+              <td class="type-cell">
                 <span class="type-badge" :class="transaction.type">
                   {{ transaction.type === 'income' ? 'Ingreso' : 'Gasto' }}
                 </span>
@@ -533,7 +533,7 @@ async function confirmDeleteTransaction() {
                 {{ formatCurrency(transaction.amount) }}
               </td>
 
-              <td>
+              <td class="actions-cell">
                 <!-- Botón para cargar la transacción en el formulario. -->
                 <button v-if="isAdmin" class="edit-button" type="button" title="Editar movimiento"
                   @click="startEditTransaction(transaction)">
@@ -883,4 +883,84 @@ td .delete-button {
   font-size: 12px;
 }
 
+/* En pantallas estrechas mostramos cada movimiento como una tarjeta. */
+@media (max-width: 900px) {
+  .table-container {
+    overflow-x: visible;
+  }
+
+  table,
+  tbody {
+    display: block;
+    white-space: normal;
+  }
+
+  thead {
+    display: none;
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  tbody tr:first-child {
+    padding-top: 0;
+  }
+
+  tbody tr:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  td {
+    padding: 0;
+    border-bottom: none;
+    overflow-wrap: anywhere;
+  }
+
+  .description-cell {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .category-cell,
+  .date-cell {
+    color: var(--color-text-secondary);
+  }
+
+  .date-cell {
+    text-align: right;
+  }
+
+  /* El signo y el color del importe ya indican si es un ingreso o un gasto. */
+  .type-cell {
+    display: none;
+  }
+
+  .amount-cell {
+    grid-row: 1;
+    grid-column: 2;
+    font-size: 14px;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .actions-cell {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 10px;
+    margin-top: 6px;
+  }
+
+  .actions-cell .edit-button,
+  .actions-cell .delete-button {
+    flex: 1;
+    margin: 0;
+    font-size: 13px;
+  }
+}
 </style>
