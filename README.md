@@ -30,7 +30,6 @@ El proyecto está desarrollado con Vue 3, TypeScript, Node.js, Express y Postgre
 - TypeScript
 - Vite
 - Vue Router
-- Chart.js
 
 ### Backend
 
@@ -44,7 +43,7 @@ El proyecto está desarrollado con Vue 3, TypeScript, Node.js, Express y Postgre
 ### Infraestructura y despliegue
 
 - PostgreSQL en Neon
-- Render para el despliegue del frontend y backend
+- Vercel para el despliegue del frontend y backend
 - Git y GitHub para el control de versiones
 
 ## Arquitectura del proyecto
@@ -184,9 +183,20 @@ Después, el primer inicio de sesión utiliza la contraseña correspondiente a `
 
 La aplicación está desplegada utilizando:
 
-- **Frontend:** Render Static Site.
-- **Backend:** Render Web Service.
+- **Frontend y backend:** Vercel, en un mismo proyecto y dominio.
 - **Base de datos:** Neon PostgreSQL.
+
+La configuración está en `vercel.json`: las rutas `/api` se dirigen al backend y el resto, al frontend. Cada cambio en la rama `main` se publica automáticamente.
+
+Variables de entorno necesarias en Vercel (entorno **Production**):
+
+| Variable | Uso |
+|---|---|
+| `DATABASE_URL` | Conexión con la base de datos de Neon |
+| `JWT_SECRET` | Firma de las sesiones |
+| `ADMIN_PASSWORD_HASH` | Contraseña inicial, solo si la base de datos todavía no tiene ninguna |
+
+En Vercel no hay que definir `VITE_API_URL`: el frontend utiliza la API de su mismo dominio.
 
 ## Estado del proyecto
 
