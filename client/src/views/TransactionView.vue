@@ -130,6 +130,96 @@ const balance = computed(() => {
   }, 0)
 })
 
+// Filtros del historial. Un valor vacío significa que no se filtra por ese campo.
+const searchText = ref('')
+const filterMonth = ref('')
+const filterType = ref<TransactionType | ''>('')
+const filterCategoryId = ref<number | null>(null)
+
+// Comprobamos si hay algún filtro activo.
+const hasFilters = computed(() =>
+  searchText.value.trim() !== '' ||
+  filterMonth.value !== '' ||
+  filterType.value !== '' ||
+  filterCategoryId.value !== null,
+)
+
+// Categorías del filtro: cada categoría principal seguida de sus subcategorías.
+const filterCategories = computed(() => {
+  const visible = categories.value.filter(
+    (category) => filterType.value === '' || category.type === filterType.value,
+  )
+
+  return visible
+    .filter((category) => category.parent_id === null)
+    .flatMap((parent) => [
+      parent,
+      ...visible.filter((child) => Number(child.parent_id) === Number(parent.id)),
+    ])
+})
+
+// Quitamos la categoría elegida si no corresponde al nuevo tipo.
+watch(filterType, () => {
+  const isAvailable = filterCategories.value.some(
+    (category) => Number(category.id) === Number(filterCategoryId.value),
+  )
+
+  if (!isAvailable) filterCategoryId.value = null
+})
+
+// Ignoramos mayúsculas y acentos al buscar.
+function normalizeText(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
+
+// Aplicamos todos los filtros a la vez.
+const filteredTransactions = computed(() => {
+  // Cada palabra debe aparecer en la descripción o en la categoría, en cualquier orden.
+  const words = normalizeText(searchText.value).split(/\s+/).filter(Boolean)
+  const categoryId = filterCategoryId.value === null ? null : Number(filterCategoryId.value)
+
+  return transactions.value.filter((transaction) => {
+    if (filterType.value !== '' && transaction.type !== filterType.value) return false
+
+    if (
+      filterMonth.value !== '' &&
+      transaction.transaction_date.substring(0, 7) !== filterMonth.value
+    ) return false
+
+    // Una categoría principal incluye también los movimientos de sus subcategorías.
+    if (
+      categoryId !== null &&
+      Number(transaction.category_id) !== categoryId &&
+      Number(transaction.category_parent_id) !== categoryId
+    ) return false
+
+    if (words.length === 0) return true
+
+    const text = normalizeText(`${transaction.description} ${transaction.category_name}`)
+
+    return words.every((word) => text.includes(word))
+  })
+})
+
+// Calculamos los totales de los movimientos filtrados.
+const filteredTotals = computed(() => {
+  const totals = { income: 0, expense: 0 }
+
+  for (const transaction of filteredTransactions.value) {
+    totals[transaction.type] += transaction.amount
+  }
+
+  return totals
+})
+
+// Volvemos a mostrar todos los movimientos.
+function clearFilters(): void {
+  searchText.value = ''
+  filterMonth.value = ''
+  filterType.value = ''
+  filterCategoryId.value = null
+}
+
 // Convertimos una cantidad a formato monetario español.
 function formatCurrency(amount: number): string {
   return currencyFormatter.format(amount)
@@ -502,8 +592,58 @@ async function confirmDeleteTransaction() {
         </small>
       </div>
 
+      <!-- Buscador y filtros del historial. -->
+      <div v-if="transactions.length > 0" class="history-filters">
+        <div class="form-group filter-search">
+          <label for="filter-search">Buscar</label>
+          <input id="filter-search" v-model="searchText" type="search" placeholder="Descripción o categoría"
+            autocomplete="off" />
+        </div>
+
+        <div class="form-group filter-month">
+          <label for="filter-month">Mes</label>
+          <input id="filter-month" v-model="filterMonth" type="month" />
+        </div>
+
+        <div class="form-group">
+          <label for="filter-type">Tipo</label>
+          <select id="filter-type" v-model="filterType">
+            <option value="">Todos</option>
+            <option value="expense">Gastos</option>
+            <option value="income">Ingresos</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="filter-category">Categoría</label>
+          <select id="filter-category" v-model="filterCategoryId">
+            <option :value="null">Todas</option>
+            <option v-for="category in filterCategories" :key="category.id" :value="category.id">
+              {{ category.parent_id ? '↳ ' : '' }}{{ category.name }}
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Resumen de los resultados, visible solo al filtrar. -->
+      <div v-if="hasFilters && transactions.length > 0" class="filter-summary">
+        <p role="status">
+          <strong>{{ filteredTransactions.length }} de {{ totalTransactions }} movimientos</strong>
+          <span>Ingresos: {{ formatCurrency(filteredTotals.income) }}</span>
+          <span>Gastos: {{ formatCurrency(filteredTotals.expense) }}</span>
+        </p>
+
+        <button class="edit-button" type="button" @click="clearFilters">
+          Quitar filtros
+        </button>
+      </div>
+
+      <p v-if="transactions.length > 0 && filteredTransactions.length === 0" class="no-results">
+        Ningún movimiento coincide con los filtros.
+      </p>
+
       <!-- Tabla que aparece cuando existen movimientos -->
-      <div v-else-if="transactions.length > 0" class="table-container">
+      <div v-if="filteredTransactions.length > 0" class="table-container">
         <table>
           <thead>
             <tr>
@@ -517,7 +657,7 @@ async function confirmDeleteTransaction() {
           </thead>
 
           <tbody>
-            <tr v-for="transaction in transactions" :key="transaction.id">
+            <tr v-for="transaction in filteredTransactions" :key="transaction.id">
               <td class="description-cell">{{ transaction.description }}</td>
               <td class="category-cell">{{ transaction.category_name }}</td>
               <td class="date-cell">{{ formatDate(transaction.transaction_date) }}</td>
@@ -727,6 +867,51 @@ async function confirmDeleteTransaction() {
   font-size: 12px;
 }
 
+/* Buscador y filtros del historial */
+.history-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+/* Resumen de los movimientos filtrados */
+.filter-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  border-radius: 8px;
+  background-color: var(--color-hover);
+}
+
+.filter-summary p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.filter-summary strong {
+  color: var(--color-text);
+}
+
+.filter-summary .edit-button {
+  flex-shrink: 0;
+}
+
+.no-results {
+  margin: 0;
+  padding: 24px 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  text-align: center;
+}
+
 /* Permite desplazamiento horizontal en tablas estrechas */
 .table-container {
   overflow-x: auto;
@@ -885,6 +1070,15 @@ td .delete-button {
 
 /* En pantallas estrechas mostramos cada movimiento como una tarjeta. */
 @media (max-width: 900px) {
+  .history-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-search,
+  .filter-month {
+    grid-column: 1 / -1;
+  }
+
   .table-container {
     overflow-x: visible;
   }
