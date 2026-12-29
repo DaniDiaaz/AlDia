@@ -1,8 +1,9 @@
 import { ref } from 'vue'
 
-// Obtenemos la dirección del backend desde las variables de entorno.
-// Si no está definida, utilizamos la dirección local por defecto.
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
+// Obtenemos la dirección del backend desde las variables de entorno. Si no está definida,
+// utilizamos el mismo dominio en producción (Vercel) y la dirección local en desarrollo.
+export const API_URL = import.meta.env.VITE_API_URL
+    || (import.meta.env.PROD ? '/api' : 'http://localhost:4000/api')
 
 // Clave con la que guardamos el token durante la sesión del navegador.
 const TOKEN_KEY = 'finance_admin_token'

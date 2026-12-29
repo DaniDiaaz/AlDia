@@ -1,6 +1,9 @@
 // Importamos Pool para gestionar las conexiones con Postgre.
 import { Pool } from "pg";
 
+// Importamos la función que adapta las conexiones al funcionamiento de Vercel.
+import { attachDatabasePool } from "@vercel/functions";
+
 // Cargamos las variables de entorno del archivo .env.
 import "dotenv/config";
 
@@ -46,6 +49,12 @@ export const pool = new Pool(
         connectionTimeoutMillis: 5000,
       },
 );
+
+// Vercel puede pausar el servidor entre peticiones. Esto cierra antes las conexiones inactivas
+// para no reutilizar ninguna que la base de datos ya haya cortado.
+if (process.env.VERCEL) {
+  attachDatabasePool(pool);
+}
 
 // Comprobamos que podemos comunicarnos con Postgre.
 export async function testDatabaseConnection(): Promise<void> {

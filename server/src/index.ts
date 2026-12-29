@@ -31,8 +31,9 @@ import requireAdmin from './middleware/requireAdmin.js'
 // Creamos la aplicación Express.
 const app = express()
 
-// En Render las peticiones llegan a través de un proxy. Esto permite conocer la IP de origen.
-if (process.env.RENDER) {
+// En Render y en Vercel las peticiones llegan a través de un proxy. Esto permite conocer la IP
+// de origen.
+if (process.env.RENDER || process.env.VERCEL) {
     app.set('trust proxy', 1)
 }
 
