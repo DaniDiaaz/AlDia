@@ -17,6 +17,7 @@ El proyecto está desarrollado con Vue 3, TypeScript, Node.js, Express y Postgre
 - **Estadísticas:** visualiza información sobre la actividad financiera.
 - **Autenticación:** acceso de administrador mediante contraseña.
 - **Datos privados:** es necesario iniciar sesión tanto para consultar como para modificar la información.
+- **Exportación de datos:** descarga los movimientos en CSV o una copia de seguridad completa.
 - **Configuración:** personaliza la apariencia y gestiona la contraseña de administrador.
 - **Diseño responsive:** interfaz adaptada a ordenadores, tablets y dispositivos móviles.
 - **Tema claro y oscuro:** posibilidad de cambiar la apariencia de la aplicación.
@@ -152,8 +153,22 @@ Principales grupos de rutas:
 | Categorías | `/api/categories` |
 | Transacciones | `/api/transactions` |
 | Presupuestos | `/api/budgets` |
+| Exportación | `/api/export` |
 
-Todas las rutas de categorías, transacciones y presupuestos requieren autenticación de administrador, también para consultar.
+Todas las rutas de categorías, transacciones, presupuestos y exportación requieren autenticación de administrador, también para consultar.
+
+## Copia de seguridad
+
+Desde **Configuración → Tus datos** se puede descargar una copia en SQL con las categorías, los movimientos y los presupuestos. No incluye la contraseña de administrador.
+
+Para recuperarla en una base de datos **nueva y vacía**:
+
+```bash
+psql "url_de_la_base_nueva" -v ON_ERROR_STOP=1 -f database/schema.sql
+psql "url_de_la_base_nueva" -v ON_ERROR_STOP=1 -f aldia-copia-AAAA-MM-DD.sql
+```
+
+Después, el primer inicio de sesión utiliza la contraseña correspondiente a `ADMIN_PASSWORD_HASH`.
 
 ## Seguridad
 

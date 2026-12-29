@@ -19,6 +19,9 @@ import transactionRouter from './routes/transactions.js'
 // Importamos las rutas de presupuestos.
 import budgetRouter from './routes/budgets.js'
 
+// Importamos las rutas de exportación.
+import exportRouter from './routes/export.js'
+
 // Importamos las rutas de autenticación.
 import authRouter from './routes/auth.js'
 
@@ -51,6 +54,9 @@ app.use('/api/transactions', requireAdmin, transactionRouter)
 
 // Registramos las rutas de presupuestos.
 app.use('/api/budgets', requireAdmin, budgetRouter)
+
+// Registramos las rutas de exportación.
+app.use('/api/export', requireAdmin, exportRouter)
 
 // Registramos las rutas de autenticación.
 app.use('/api/auth', authRouter)

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useTheme } from '@/composables/useTheme'
 import { useAuth } from '@/composables/useAuth'
 import { changePassword } from '@/services/authService'
+import { downloadBackup, downloadTransactions } from '@/services/exportService'
 
 // Recuperamos las preferencias de apariencia.
 const { isDark, toggleTheme } = useTheme()
@@ -19,6 +20,28 @@ const confirmPassword = ref('')
 const isChangingPassword = ref(false)
 const successMessage = ref('')
 const errorMessage = ref('')
+
+// Estados de la exportación de datos.
+const isExporting = ref(false)
+const exportError = ref('')
+
+// Descargamos los datos en el formato elegido.
+async function handleExport(download: () => Promise<void>): Promise<void> {
+  if (isExporting.value) return
+
+  isExporting.value = true
+  exportError.value = ''
+
+  try {
+    await download()
+  } catch (error) {
+    exportError.value = error instanceof Error
+      ? error.message
+      : 'No se han podido exportar los datos.'
+  } finally {
+    isExporting.value = false
+  }
+}
 
 // Cambiamos la contraseña del admin.
 async function handleChangePassword(): Promise<void> {
@@ -218,6 +241,56 @@ async function handleChangePassword(): Promise<void> {
           Cerrar sesión
         </button>
       </div>
+    </section>
+
+    <!-- Exportación de los datos -->
+    <section v-if="isAdmin" class="settings-section">
+      <div class="section-header">
+        <h2>Tus datos</h2>
+        <p>Descarga tu información. Los archivos no van cifrados: guárdalos en un lugar seguro.</p>
+      </div>
+
+      <div class="settings-card">
+        <div class="setting-information">
+          <div class="setting-icon">📊</div>
+          <div>
+            <h3>Movimientos para Excel</h3>
+            <p>Todos tus ingresos y gastos en un archivo CSV.</p>
+          </div>
+        </div>
+
+        <button
+          class="secondary-button export-button"
+          type="button"
+          :disabled="isExporting"
+          @click="handleExport(downloadTransactions)"
+        >
+          Descargar CSV
+        </button>
+      </div>
+
+      <div class="settings-card">
+        <div class="setting-information">
+          <div class="setting-icon">💾</div>
+          <div>
+            <h3>Copia de seguridad</h3>
+            <p>Categorías, movimientos y presupuestos, para poder recuperarlos si los pierdes.</p>
+          </div>
+        </div>
+
+        <button
+          class="secondary-button export-button"
+          type="button"
+          :disabled="isExporting"
+          @click="handleExport(downloadBackup)"
+        >
+          Descargar copia
+        </button>
+      </div>
+
+      <p v-if="exportError" class="form-message error-message" role="alert">
+        {{ exportError }}
+      </p>
     </section>
 
     <!-- Información de la aplicación -->
@@ -430,6 +503,15 @@ async function handleChangePassword(): Promise<void> {
 
 .secondary-button:hover {
   background-color: var(--color-border);
+}
+
+.export-button {
+  flex-shrink: 0;
+}
+
+.export-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .danger-button {
