@@ -218,6 +218,158 @@ function formatCurrency(amount: number): string {
     }).format(amount)
 }
 
+// Obtenemos el mes anterior al seleccionado y los días que debemos comparar.
+const comparison = computed(() => {
+    const currentMonth = getCurrentMonth()
+    const [year, month] = selectedMonth.value.split('-').map(Number)
+
+    // No comparamos si no hay un mes elegido o si todavía no ha empezado.
+    if (!year || !month || selectedMonth.value > currentMonth) return null
+
+    const previousDate = new Date(year, month - 2, 1)
+    const key = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, '0')}`
+    const name = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(previousDate)
+
+    // Si el mes está en curso, comparamos los mismos días de ambos meses.
+    let lastDay: number | null = null
+
+    if (selectedMonth.value === currentMonth) {
+        // Incluimos los movimientos anotados con fecha futura, que ya cuentan en los totales.
+        const day = Math.max(
+            new Date().getDate(),
+            ...monthlyTransactions.value.map(transaction => Number(transaction.transaction_date.slice(8, 10)))
+        )
+        const daysInMonth = new Date(year, month, 0).getDate()
+        const daysInPreviousMonth = new Date(year, month - 1, 0).getDate()
+
+        if (day < daysInMonth && day < daysInPreviousMonth) lastDay = day
+    }
+
+    return { key, name, lastDay }
+})
+
+// Filtramos las transacciones del mes anterior que entran en la comparación.
+const previousTransactions = computed(() => {
+    const period = comparison.value
+
+    if (!period) return []
+
+    return transactions.value.filter(transaction =>
+        transaction.transaction_date.slice(0, 7) === period.key &&
+        (period.lastDay === null || Number(transaction.transaction_date.slice(8, 10)) <= period.lastDay)
+    )
+})
+
+// Sumamos los movimientos de un tipo.
+function sumByType(items: Transaction[], type: Transaction['type']): number {
+    return items
+        .filter(transaction => transaction.type === type)
+        .reduce((total, transaction) => total + transaction.amount, 0)
+}
+
+// Texto y color de cada comparación.
+interface Change {
+    text: string
+    tone: 'good' | 'bad' | 'neutral'
+}
+
+const decimalFormatter = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 })
+
+// Describimos la diferencia entre dos importes.
+function describeChange(
+    current: number,
+    previous: number,
+    increaseIsGood: boolean,
+    showPercentage = true
+): Change {
+    const difference = current - previous
+
+    // Ignoramos diferencias inferiores a un céntimo, debidas al redondeo.
+    if (Math.abs(difference) < 0.005) return { text: '= Sin cambios', tone: 'neutral' }
+
+    const increased = difference > 0
+    let text = `${increased ? '↑' : '↓'} ${formatCurrency(Math.abs(difference))} ${increased ? 'más' : 'menos'}`
+
+    // Sin un importe anterior no se puede calcular un porcentaje.
+    if (showPercentage && previous > 0) {
+        text += ` (${decimalFormatter.format((Math.abs(difference) / previous) * 100)} %)`
+    }
+
+    return { text, tone: increased === increaseIsGood ? 'good' : 'bad' }
+}
+
+// Comparamos los indicadores principales. Es null si no hay datos con los que comparar.
+const summaryChanges = computed(() => {
+    if (previousTransactions.value.length === 0) return null
+
+    const income = sumByType(previousTransactions.value, 'income')
+    const expenses = sumByType(previousTransactions.value, 'expense')
+    const savings = income - expenses
+
+    // La tasa de ahorro se compara en puntos y necesita ingresos en ambos periodos.
+    let rate: Change | null = null
+
+    if (income > 0 && totalIncome.value > 0) {
+        const points = savingsPercentage.value - (savings / income) * 100
+
+        rate = Math.abs(points) < 0.05
+            ? { text: '= Sin cambios', tone: 'neutral' }
+            : {
+                text: `${points > 0 ? '↑' : '↓'} ${decimalFormatter.format(Math.abs(points))} puntos ${points > 0 ? 'más' : 'menos'}`,
+                tone: points > 0 ? 'good' : 'bad'
+            }
+    }
+
+    return {
+        income: describeChange(totalIncome.value, income, true),
+        expenses: describeChange(totalExpenses.value, expenses, false),
+        // El ahorro puede ser negativo, y entonces un porcentaje sería engañoso.
+        savings: describeChange(totalSavings.value, savings, true, false),
+        rate
+    }
+})
+
+// Comparamos el gasto de cada categoría, incluidas las que solo aparecen en uno de los meses.
+const categoryChanges = computed(() => {
+    const categories = new Map<number, {
+        id: number
+        name: string
+        color: string
+        current: number
+        previous: number
+    }>()
+
+    const addExpenses = (items: Transaction[], period: 'current' | 'previous') => {
+        for (const transaction of items) {
+            if (transaction.type !== 'expense') continue
+
+            const category = categories.get(transaction.category_id) ?? {
+                id: transaction.category_id,
+                name: transaction.category_name,
+                color: transaction.category_color,
+                current: 0,
+                previous: 0
+            }
+
+            category[period] += transaction.amount
+            categories.set(transaction.category_id, category)
+        }
+    }
+
+    addExpenses(monthlyTransactions.value, 'current')
+    addExpenses(previousTransactions.value, 'previous')
+
+    // Mostramos primero los mayores cambios.
+    return Array.from(categories.values())
+        .map(category => ({
+            ...category,
+            change: describeChange(category.current, category.previous, false)
+        }))
+        .sort((a, b) =>
+            Math.abs(b.current - b.previous) - Math.abs(a.current - a.previous)
+        )
+})
+
 // Cargamos las transacciones al entrar en la página.
 onMounted(() => {
     loadTransactions()
@@ -256,6 +408,10 @@ onMounted(() => {
 
                 <strong>{{ formatCurrency(totalIncome) }}</strong>
 
+                <span v-if="summaryChanges" class="stat-change" :class="`change-${summaryChanges.income.tone}`">
+                    {{ summaryChanges.income.text }}
+                </span>
+
                 <span class="stat-description">
                     Dinero recibido durante el periodo
                 </span>
@@ -269,6 +425,10 @@ onMounted(() => {
                 </div>
 
                 <strong>{{ formatCurrency(totalExpenses) }}</strong>
+
+                <span v-if="summaryChanges" class="stat-change" :class="`change-${summaryChanges.expenses.tone}`">
+                    {{ summaryChanges.expenses.text }}
+                </span>
 
                 <span class="stat-description">
                     Dinero gastado durante el periodo
@@ -284,6 +444,10 @@ onMounted(() => {
 
                 <strong>{{ formatCurrency(totalSavings) }}</strong>
 
+                <span v-if="summaryChanges" class="stat-change" :class="`change-${summaryChanges.savings.tone}`">
+                    {{ summaryChanges.savings.text }}
+                </span>
+
                 <span class="stat-description">
                     Diferencia entre ingresos y gastos
                 </span>
@@ -298,6 +462,10 @@ onMounted(() => {
 
                 <strong>{{ savingsPercentage.toFixed(1) }}%</strong>
 
+                <span v-if="summaryChanges?.rate" class="stat-change" :class="`change-${summaryChanges.rate.tone}`">
+                    {{ summaryChanges.rate.text }}
+                </span>
+
                 <span class="stat-description">
                     Porcentaje de ingresos ahorrado
                 </span>
@@ -305,6 +473,16 @@ onMounted(() => {
 
         </section>
 
+
+        <!-- Periodo con el que se comparan los indicadores. -->
+        <p v-if="comparison && !loading && transactions.length > 0" class="comparison-note">
+            <template v-if="summaryChanges">
+                Comparado con {{ comparison.name }}<template v-if="comparison.lastDay">, hasta el día {{ comparison.lastDay }}</template>.
+            </template>
+            <template v-else>
+                No hay movimientos en {{ comparison.name }}<template v-if="comparison.lastDay"> hasta el día {{ comparison.lastDay }}</template> para comparar.
+            </template>
+        </p>
 
         <!-- Distribución de los gastos por categorías. -->
         <section class="category-chart">
@@ -354,6 +532,39 @@ onMounted(() => {
                 </div>
 
             </template>
+
+        </section>
+
+
+        <!-- Cambios en el gasto de cada categoría. -->
+        <section v-if="comparison && summaryChanges && categoryChanges.length > 0" class="category-chart">
+
+            <div class="chart-header">
+                <div>
+                    <h3>Cambios respecto a {{ comparison.name }}</h3>
+                    <p>
+                        Diferencia de gasto por categoría<template v-if="comparison.lastDay">, hasta el día {{ comparison.lastDay }} de cada mes</template>
+                    </p>
+                </div>
+            </div>
+
+            <ul class="change-list">
+                <li v-for="category in categoryChanges" :key="category.id" class="change-row">
+                    <div class="category-information">
+                        <span class="category-dot" :style="{ backgroundColor: category.color }"></span>
+
+                        <span class="category-name">{{ category.name }}</span>
+                    </div>
+
+                    <span class="change-amounts">
+                        {{ formatCurrency(category.previous) }} → {{ formatCurrency(category.current) }}
+                    </span>
+
+                    <span class="change-text" :class="`change-${category.change.tone}`">
+                        {{ category.change.text }}
+                    </span>
+                </li>
+            </ul>
 
         </section>
 
@@ -1207,6 +1418,73 @@ onMounted(() => {
         min-width: 2px;
         height: 10px;
         border-radius: 0 5px 5px 0;
+    }
+}
+
+/* Comparación con el mes anterior. */
+.stat-change {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.change-good {
+    color: #16a36a;
+}
+
+.change-bad {
+    color: #e05252;
+}
+
+.change-neutral {
+    color: var(--color-text-secondary);
+}
+
+.comparison-note {
+    margin: 14px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+}
+
+.change-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.change-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 210px;
+    align-items: center;
+    gap: 6px 20px;
+    font-size: 13px;
+}
+
+.change-amounts {
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+}
+
+.change-text {
+    font-weight: 600;
+    text-align: right;
+}
+
+@media (max-width: 650px) {
+    /* Cada categoría ocupa dos líneas: el nombre arriba y los importes debajo. */
+    .change-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .change-row .category-information {
+        grid-column: 1 / -1;
+    }
+
+    .change-amounts {
+        font-size: 12px;
+        white-space: normal;
     }
 }
 </style>
