@@ -8,6 +8,7 @@ import { getCategories, type Category } from '@/services/categoryService'
 import {
     getBudgets,
     createBudget,
+    copyPreviousBudgets,
     updateBudget,
     deleteBudget,
     type Budget,
@@ -201,6 +202,44 @@ async function handleCreateBudget() {
     }
 }
 
+// Indicamos si estamos copiando los presupuestos del mes anterior.
+const copying = ref(false)
+
+// Obtenemos el nombre del mes anterior al seleccionado, por ejemplo "noviembre de 2026".
+const previousMonthName = computed(() => {
+    const [year, month] = selectedMonth.value.split('-').map(Number)
+
+    if (!year || !month) return ''
+
+    return new Intl.DateTimeFormat('es-ES', {
+        month: 'long',
+        year: 'numeric',
+    }).format(new Date(year, month - 2, 1))
+})
+
+// Copiamos los presupuestos del mes anterior sin modificar los que ya existen.
+async function handleCopyBudgets() {
+    if (!isAdmin.value || copying.value) return
+
+    copying.value = true
+
+    try {
+        const message = await copyPreviousBudgets(selectedMonth.value)
+
+        await loadData()
+        showNotification(message, 'success')
+    } catch (error) {
+        console.error('Error al copiar los presupuestos:', error)
+
+        showNotification(
+            error instanceof Error ? error.message : 'No se pudieron copiar los presupuestos.',
+            'error',
+        )
+    } finally {
+        copying.value = false
+    }
+}
+
 // Activamos el modo edición de un presupuesto.
 function startEditing(budget: Budget) {
     if (!isAdmin.value) return
@@ -308,6 +347,12 @@ onMounted(() => {
             <label for="budget-month">Mes del presupuesto</label>
 
             <input id="budget-month" v-model="selectedMonth" type="month" @change="changeMonth" />
+
+            <!-- Copia los presupuestos que falten del mes anterior. -->
+            <button v-if="isAdmin && previousMonthName" class="copy-button" type="button" :disabled="copying || loading"
+                @click="handleCopyBudgets">
+                {{ copying ? 'Copiando...' : `Copiar los de ${previousMonthName}` }}
+            </button>
         </section>
 
 
@@ -534,6 +579,30 @@ onMounted(() => {
     outline-offset: 1px;
 }
 
+/* Botón para copiar los presupuestos del mes anterior. */
+.copy-button {
+    min-height: 42px;
+    padding: 10px 16px;
+    margin-left: auto;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.copy-button:hover:not(:disabled) {
+    background-color: var(--color-hover);
+}
+
+.copy-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 /* Panel del presupuesto total. */
 .budget-summary {
     display: flex;
@@ -728,6 +797,11 @@ onMounted(() => {
     .budget-filters {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .copy-button {
+        width: 100%;
+        margin-left: 0;
     }
 }
 

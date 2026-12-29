@@ -55,6 +55,18 @@ export async function createBudget(budget: BudgetData): Promise<void> {
     })
 }
 
+// Copiar al mes indicado los presupuestos del mes anterior que falten.
+// Devuelve el mensaje con el resultado.
+export async function copyPreviousBudgets(budget_month: string): Promise<string> {
+    const result = await apiRequest<{ message: string }>(
+        '/budgets/copy-previous',
+        'Error al copiar los presupuestos.',
+        { method: 'POST', body: { budget_month } }
+    )
+
+    return result.message
+}
+
 // Modificar el límite mensual de un presupuesto.
 export async function updateBudget(
     id: number,

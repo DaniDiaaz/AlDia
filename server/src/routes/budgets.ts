@@ -214,7 +214,77 @@ router.post("/", async (req, res) => {
   }
 });
 
-// Notificamos el límite de un presupuesto existente.
+// Copiamos al mes indicado los presupuestos del mes anterior que todavía no existan.
+router.post("/copy-previous", async (req, res) => {
+  try {
+    const budgetMonth = req.body?.budget_month;
+
+    // Comprobamos el formato y la validez del mes de destino.
+    if (
+      typeof budgetMonth !== "string" ||
+      !/^\d{4}-(0[1-9]|1[0-2])$/.test(budgetMonth)
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "El mes debe tener el formato YYYY-MM.",
+      });
+    }
+
+    // Una única sentencia: se copian todos los que faltan o, si hay un error, ninguno.
+    // Los presupuestos que ya existen en el mes de destino no se modifican.
+    const result = await pool.query(
+      `WITH previous AS (
+          SELECT category_id, monthly_limit
+          FROM budgets
+          WHERE budget_month = ($1::date - INTERVAL '1 month')::date
+        ),
+        inserted AS (
+          INSERT INTO budgets (category_id, budget_month, monthly_limit)
+          SELECT p.category_id, $1::date, p.monthly_limit
+          FROM previous p
+          WHERE NOT EXISTS (
+            SELECT 1
+            FROM budgets b
+            WHERE b.category_id = p.category_id AND b.budget_month = $1::date
+          )
+          ON CONFLICT DO NOTHING
+          RETURNING id
+        )
+        SELECT
+          (SELECT COUNT(*) FROM previous)::int AS available,
+          (SELECT COUNT(*) FROM inserted)::int AS copied`,
+      [`${budgetMonth}-01`],
+    );
+
+    const { available, copied } = result.rows[0];
+
+    if (available === 0) {
+      return res.status(404).json({
+        status: "error",
+        message: "El mes anterior no tiene presupuestos para copiar.",
+      });
+    }
+
+    let message = `Se han copiado ${copied} presupuestos.`;
+
+    if (copied === 0) {
+      message = "Ya tenías todos los presupuestos del mes anterior.";
+    } else if (copied === 1) {
+      message = "Se ha copiado 1 presupuesto.";
+    }
+
+    return res.json({ status: "ok", message, copied });
+  } catch (error) {
+    console.error("Error al copiar los presupuestos:", error);
+
+    return res.status(500).json({
+      status: "error",
+      message: "No se pudieron copiar los presupuestos.",
+    });
+  }
+});
+
+// Modificamos el límite de un presupuesto existente.
 router.put("/:id", async (req, res) => {
   try {
     // Obtenemos el identificador de la URL.
